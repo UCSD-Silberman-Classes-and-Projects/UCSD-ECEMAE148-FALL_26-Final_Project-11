@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspection robot - mission control</title>
+<style>
+:root{--bg:#f4f3ef;--card:#fff;--ink:#1d1d1b;--muted:#6b6a65;--line:#e3e1da;--ok:#1d9e75;--okbg:#e1f5ee;--bad:#d14343;--badbg:#fcebeb;--warn:#ba7517;--warnbg:#faeeda;--scan:#378add;--scanbg:#e6f1fb;--pend:#9a988f;--path:#cecbf6;--car:#d85a30}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1f1f1d;--ink:#ecebe6;--muted:#9c9a92;--line:#33322f;--okbg:#0c3a2d;--badbg:#4a1b1b;--warnbg:#41300f;--scanbg:#0e2a47;--path:#4a4480}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card)}
+header h1{font-size:17px;font-weight:600;margin:0 auto 0 0}
+.pill{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--line);color:var(--muted)}
+.pill.live{background:var(--okbg);color:var(--ok)}.pill.stale{background:var(--badbg);color:var(--bad)}
+.stat{font-size:12px;color:var(--muted)}.stat b{display:block;font-size:16px;color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;padding:16px 20px;max-width:1400px;margin:0 auto}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 10px}
+#map{width:100%;height:auto;display:block}
+.cps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cp{border:1px solid var(--line);border-radius:10px;padding:10px 12px;border-left-width:4px}
+.cp .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.cp .name{font-weight:600}
+.badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;text-transform:uppercase}
+.st-pending{border-left-color:var(--pend)}.st-pending .badge{background:var(--line);color:var(--muted)}
+.st-scanning{border-left-color:var(--scan)}.st-scanning .badge{background:var(--scanbg);color:var(--scan)}
+.st-ok{border-left-color:var(--ok)}.st-ok .badge{background:var(--okbg);color:var(--ok)}
+.st-fault{border-left-color:var(--bad)}.st-fault .badge{background:var(--badbg);color:var(--bad)}
+.st-missed{border-left-color:var(--warn)}.st-missed .badge{background:var(--warnbg);color:var(--warn)}
+.leds{display:flex;flex-direction:column;gap:3px;font-size:12px}
+.led{display:flex;align-items:center;gap:6px}
+.dot{width:11px;height:11px;border-radius:50%;border:1px solid rgba(0,0,0,.2);flex:none}
+.led .x{color:var(--bad);font-weight:700}
+.thumb{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;margin-top:8px;background:var(--line);cursor:pointer}
+.side{display:flex;flex-direction:column;gap:16px}
+#log{height:230px;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.55}
+#log div{padding:1px 0;border-bottom:1px dashed var(--line)}
+#log .t{color:var(--muted);margin-right:6px}
+#log .fault{color:var(--bad)}#log .warn{color:var(--warn)}#log .ok{color:var(--ok)}
+#report{white-space:pre-wrap;font-size:13px;line-height:1.55;max-height:320px;overflow:auto}
+.rmeta{font-size:12px;color:var(--muted);margin-bottom:6px}
+.full{grid-column:1/-1}
+.laps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.laps button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit;font-size:12px}
+.laps button.on{border-color:var(--ink);font-weight:600}
+#big{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);align-items:center;justify-content:center;z-index:9}
+#big img{max-width:92vw;max-height:88vh;border-radius:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Inspection robot · mission control</h1>
+  <div class="stat">Lap<b id="lapNo">-</b></div>
+  <div class="stat">Car<b id="carState">-</b></div>
+  <div class="stat">Along track<b id="carS">-</b></div>
+  <span class="pill" id="link">connecting</span>
+</header>
+<main>
+  <section class="card">
+    <h2>Track</h2>
+    <svg id="map" viewBox="0 0 640 560" role="img" aria-label="Map of the lap"></svg>
+  </section>
+  <section class="side">
+    <div class="card">
+      <h2>Checkpoints</h2>
+      <div class="laps" id="lapTabs"></div>
+      <div class="stat" style="margin:-2px 0 8px">Each board lights one LED: the colour that means OK, then what the camera saw</div>
+      <div class="cps" id="cps"></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Event log</h2>
+    <div id="log"></div>
+  </section>
+  <section class="card">
+    <h2>LLM report</h2>
+    <div class="rmeta" id="rmeta">No lap finished yet.</div>
+    <div id="report"></div>
+  </section>
+</main>
+<div id="big" onclick="this.style.display='none'"><img id="bigimg" alt="Checkpoint photo"></div>
+<script>
+const COL={green:'#1d9e75',red:'#e24b4a',yellow:'#ef9f27',blue:'#378add',none:'#555',multiple:'#bbb',not_found:'#bbb'};
+const ST={pending:'#9a988f',scanning:'#378add',ok:'#1d9e75',fault:'#e24b4a',missed:'#ba7517'};
+let path=[],view=null,shownLap=null,lastLog=0;
+const svg=document.getElementById('map'),NS='http://www.w3.org/2000/svg';
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e}
+function setupMap(cps){
+  const xs=path.map(p=>p[0]).concat(Object.values(cps).map(c=>c.x)),ys=path.map(p=>p[1]).concat(Object.values(cps).map(c=>c.y));
+  if(!xs.length){xs.push(-10,10);ys.push(-10,10)}
+  const x0=Math.min(...xs)-3,x1=Math.max(...xs)+3,y0=Math.min(...ys)-3,y1=Math.max(...ys)+3;
+  const sc=Math.min(600/(x1-x0),520/(y1-y0)),ox=(640-(x1-x0)*sc)/2,oy=(560-(y1-y0)*sc)/2;
+  view={X:x=>ox+(x-x0)*sc,Y:y=>oy+(y1-y)*sc};
+  svg.innerHTML='';
+  if(path.length){
+    el('path',{d:path.map((p,i)=>(i?'L':'M')+view.X(p[0])+' '+view.Y(p[1])).join(' '),fill:'none',stroke:'var(--path)','stroke-width':10,'stroke-linejoin':'round','stroke-linecap':'round'});
+    el('circle',{cx:view.X(path[0][0]),cy:view.Y(path[0][1]),r:6,fill:'none',stroke:'var(--muted)','stroke-width':2});
+    const t=el('text',{x:view.X(path[0][0]),y:view.Y(path[0][1])-12,'text-anchor':'middle','font-size':12,fill:'var(--muted)'});t.textContent='Start';
+  }
+  el('path',{id:'trail',fill:'none',stroke:'var(--car)','stroke-width':2,'stroke-opacity':.7,'stroke-linejoin':'round'});
+  for(const [id,c] of Object.entries(cps)){
+    el('circle',{id:'cpm'+id,cx:view.X(c.x),cy:view.Y(c.y),r:12,fill:ST.pending,stroke:'var(--card)','stroke-width':3});
+    const t=el('text',{x:view.X(c.x)+(c.x>0?18:-18),y:view.Y(c.y)+4,'text-anchor':c.x>0?'start':'end','font-size':13,'font-weight':600,fill:'var(--ink)'});t.textContent=c.name;
+  }
+  el('circle',{id:'car',r:8,fill:'var(--car)',stroke:'var(--card)','stroke-width':2.5,cx:-50,cy:-50});
+}
+function fmtT(t){return new Date(t*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function renderCps(s){
+  const laps=Object.keys(s.laps).map(Number).sort((a,b)=>a-b);
+  if(shownLap===null||!laps.includes(shownLap))shownLap=s.lap;
+  const tabs=document.getElementById('lapTabs');
+  tabs.innerHTML=laps.map(l=>`<button class="${l===shownLap?'on':''}" data-l="${l}">Lap ${l}${l===s.lap?' · live':''}</button>`).join('');
+  tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{shownLap=+b.dataset.l;renderCps(window._s)});
+  const lap=s.laps[shownLap]||{};
+  document.getElementById('cps').innerHTML=Object.entries(s.checkpoints).map(([id,c])=>{
+    const v=lap[id]||{status:'pending',result:null};
+    const r=v.result;
+    const want=`<div class="led"><span class="dot" style="background:${COL[c.expected]||'#bbb'}"></span>Expected: ${esc(c.expected)}</div>`;
+    let got;
+    if(r){got=`<div class="led"><span class="dot" style="background:${COL[r.actual]||'#bbb'}"></span>Detected: <b>${esc(r.actual)}</b>${r.ok?'':' <span class="x">✕</span>'}</div><div class="led" style="color:var(--muted)">${esc((s.led_states||{})[r.actual]||'')}</div>`}
+    else got=`<div class="led" style="color:var(--muted)">Detected: ${v.status==='missed'?'not scanned':(v.status==='scanning'?'scanning…':'waiting')}</div>`;
+    const img=v.image?`<img class="thumb" src="/img/${v.image}" alt="${c.name} photo" onerror="this.remove()" onclick="big('/img/${v.image}')">`:'';
+    return `<div class="cp st-${v.status}"><div class="top"><span class="name">${c.name} <span style="color:var(--muted);font-weight:400">${c.s} m</span></span><span class="badge">${v.status}</span></div><div class="leds">${want}${got}</div>${img}</div>`;
+  }).join('');
+}
+function big(src){document.getElementById('bigimg').src=src;document.getElementById('big').style.display='flex'}
+function render(s){
+  window._s=s;
+  if(!view)setupMap(s.checkpoints);
+  const age=s.server_time-s.car.t, live=s.car.t&&age<3;
+  const link=document.getElementById('link');link.textContent=live?'car live':(s.car.t?'no telemetry '+Math.round(age)+' s':'waiting for car');link.className='pill '+(live?'live':(s.car.t?'stale':''));
+  document.getElementById('lapNo').textContent=s.lap;
+  document.getElementById('carState').textContent=s.car.state;
+  document.getElementById('carS').textContent=s.car.s==null?'-':s.car.s.toFixed(1)+' m';
+  if(s.car.x!=null){const c=document.getElementById('car');c.setAttribute('cx',view.X(s.car.x));c.setAttribute('cy',view.Y(s.car.y))}
+  document.getElementById('trail').setAttribute('d',s.trail.map((p,i)=>(i?'L':'M')+view.X(p[0])+' '+view.Y(p[1])).join(' '));
+  const cur=s.laps[s.lap]||{};
+  for(const id in s.checkpoints){const m=document.getElementById('cpm'+id);if(m)m.setAttribute('fill',ST[(cur[id]||{}).status||'pending'])}
+  renderCps(s);
+  const log=document.getElementById('log');
+  if(s.events.length&&s.events[s.events.length-1].t!==lastLog){
+    lastLog=s.events[s.events.length-1].t;
+    log.innerHTML=s.events.slice().reverse().map(e=>`<div class="${e.level}"><span class="t">${fmtT(e.t)}</span>${esc(e.text)}</div>`).join('');
+  }
+  const r=s.reports[s.reports.length-1];
+  if(r){document.getElementById('rmeta').textContent=`Lap ${r.lap} · ${r.source==='llm'?'written by the LLM':'template (LLM unreachable)'} · ${fmtT(r.t)}`;document.getElementById('report').textContent=r.text}
+}
+async function tick(){
+  try{const s=await (await fetch('/api/state')).json();render(s)}
+  catch(e){const l=document.getElementById('link');l.textContent='mission control offline';l.className='pill stale'}
+  setTimeout(tick,500);
+}
+fetch('/api/path').then(r=>r.json()).then(p=>{path=p}).catch(()=>{}).finally(tick);
+</script>
+</body>
+</html>
