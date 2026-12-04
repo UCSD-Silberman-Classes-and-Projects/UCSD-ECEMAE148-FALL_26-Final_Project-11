@@ -5,7 +5,8 @@
 #     bash apply_gps_patch.sh undo     put the original file back
 set -e
 
-GPS=$(python -c "import donkeycar.parts.gps as g; print(g.__file__)")
+GPS=$(python -c "import donkeycar.parts.gps as g; print(g.__file__)" 2>/dev/null | tail -1)   # tail: skip the DonkeyCar banner
+[ -f "$GPS" ] || { echo "Could not find DonkeyCar gps.py - activate the DonkeyCar env first: source ~/env/bin/activate"; exit 1; }
 BACKUP="$GPS.orig"
 echo "DonkeyCar gps.py: $GPS"
 

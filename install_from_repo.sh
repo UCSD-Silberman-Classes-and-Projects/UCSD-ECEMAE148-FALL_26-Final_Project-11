@@ -76,7 +76,7 @@ fi
 # ---------------------------------------------------------------- reminders
 echo
 [ -d "$BACKUP" ] && echo "Old versions saved in $BACKUP"
-grep -q "TEAM11 GPS PATCH" "$(~/env/bin/python -c 'import donkeycar.parts.gps as g; print(g.__file__)' 2>/dev/null)" 2>/dev/null \
+grep -q "TEAM11 GPS PATCH" "$(~/env/bin/python -c 'import donkeycar.parts.gps as g; print(g.__file__)' 2>/dev/null | tail -1)" 2>/dev/null \
     || echo "Reminder: DonkeyCar gps.py isn't patched yet:  bash $GPSCAR/apply_gps_patch.sh"
 [ -n "$MC_EMAIL_APP_PASSWORD" ] || echo "Reminder: email password not set (export MC_EMAIL_APP_PASSWORD=... in ~/.bashrc)"
 echo "Start everything with:  bash $GPSCAR/start_mission.sh"
