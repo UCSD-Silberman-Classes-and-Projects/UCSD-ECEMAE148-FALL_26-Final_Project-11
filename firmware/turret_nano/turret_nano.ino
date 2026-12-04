@@ -1,0 +1,172 @@
+/*
+  turret_nano.ino  -  Team 11 inspection robot turret (Arduino Nano)
+
+  The "muscles" of the turret. The Pi (inspector node) sends one-line text commands
+  over USB serial; the Nano moves the motors and replies when finished.
+
+    Pi -> Nano                 Nano does                                   Nano replies
+    HOME                       slowly turn into the mechanical stop,       READY
+                               call that position known, go to straight
+                               ahead, tilt level
+    PAN 95                     pan to 95 deg (+ = left, 0 = straight)       DONE
+    TILT 20                    tilt to 20 deg (+ = up, 0 = level)           DONE
+    PAN 95 TILT 20             both at once                                DONE
+    STATUS                     -                                           POS <pan> <tilt> <homed 0/1>
+    anything else              nothing                                     ERR <reason>
+
+  Lines starting with '#' are just information for humans; the Pi ignores them.
+
+  Pan:  NEMA 17 stepper, direct drive, through an L298N H-bridge (4 control pins).
+        No position sensor: homing drives slowly into a mechanical stop and lets the
+        motor skip steps against it. That's expected and harmless at low speed.
+  Tilt: hobby servo.
+
+  Libraries: AccelStepper (install from Library Manager), Servo (built in).
+
+  >>> CHECK BEFORE POWERING: the L298N does NOT limit motor current. Make sure the
+  >>> supply voltage suits the motor's rated current / coil resistance (see team notes).
+*/
+
+#include <AccelStepper.h>
+#include <Servo.h>
+
+// ============================== SETTINGS (fill in / tune on the real turret) ==============================
+// Pins: L298N IN1..IN4 -> Nano pins. If the motor buzzes but doesn't turn, swap the middle two numbers.
+const int PIN_IN1 = 8;
+const int PIN_IN2 = 9;
+const int PIN_IN3 = 10;
+const int PIN_IN4 = 11;
+const int PIN_TILT_SERVO = 6;          // TBD: confirm with the team
+
+// Pan geometry
+const float STEPS_PER_REV   = 200.0;   // 1.8 deg per step, direct drive (no gears)
+const int   PAN_DIR         = 1;       // flip to -1 if "PAN 90" turns RIGHT instead of left
+const float STOP_AT_DEG     = -180.0;  // where the mechanical stop is, measured from straight ahead
+                                       //   (homing turns toward it, i.e. toward negative pan)
+const float PAN_MIN_DEG     = -175.0;  // never command closer than this to the stop
+const float PAN_MAX_DEG     =  175.0;  // other end of the allowed range (cables)
+const float HOME_TRAVEL_DEG = 380.0;   // how far homing turns to be sure it reaches the stop
+
+// Pan speed (steps per second)
+const float PAN_MAX_SPEED   = 300.0;
+const float PAN_ACCEL       = 400.0;   // gentle, so it doesn't skip steps
+const float HOME_SPEED      = 80.0;    // slow and quiet into the stop
+const bool  RELEASE_WHEN_IDLE = false; // true = switch the coils off when not moving (cooler, but can drift)
+
+// Tilt servo
+const int   TILT_LEVEL_ANGLE = 90;     // TBD: servo angle where the camera is level
+const int   TILT_DIR         = 1;      // flip to -1 if "TILT 20" points DOWN
+const float TILT_MIN_DEG     = -30.0;  // TBD: limits of the mount, relative to level
+const float TILT_MAX_DEG     =  60.0;
+const float SERVO_MS_PER_DEG = 3.0;    // rough servo speed, used to know when it has arrived
+
+const long  BAUD = 115200;
+// ==========================================================================================================
+
+AccelStepper pan(AccelStepper::FULL4WIRE, PIN_IN1, PIN_IN3, PIN_IN2, PIN_IN4);
+Servo tilt;
+
+bool homed = false;
+bool moving = false;               // a PAN/TILT command is in progress and DONE hasn't been sent
+unsigned long servoDoneAt = 0;     // millis() when the servo should have arrived
+float tiltNow = 0.0;
+String line = "";
+
+long degToSteps(float deg) { return lround(deg * STEPS_PER_REV / 360.0) * PAN_DIR; }
+float stepsToDeg(long steps) { return steps * PAN_DIR * 360.0 / STEPS_PER_REV; }
+float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+void setTilt(float deg) {
+  deg = clampf(deg, TILT_MIN_DEG, TILT_MAX_DEG);
+  float change = fabs(deg - tiltNow);
+  tiltNow = deg;
+  tilt.write(TILT_LEVEL_ANGLE + TILT_DIR * (int)lround(deg));
+  servoDoneAt = millis() + (unsigned long)(change * SERVO_MS_PER_DEG) + 150;
+}
+
+void doHome() {
+  Serial.println(F("# homing: turning slowly into the stop"));
+  pan.enableOutputs();
+  pan.setMaxSpeed(HOME_SPEED);
+  pan.setAcceleration(HOME_SPEED * 2);
+  pan.setCurrentPosition(0);
+  pan.moveTo(degToSteps(-HOME_TRAVEL_DEG));   // toward negative pan = toward the stop
+  pan.runToPosition();                        // blocks; skips steps against the stop at the end
+  pan.setCurrentPosition(degToSteps(STOP_AT_DEG));   // we now know where we are
+  pan.setMaxSpeed(PAN_MAX_SPEED);
+  pan.setAcceleration(PAN_ACCEL);
+  pan.moveTo(0);                              // straight ahead
+  pan.runToPosition();
+  setTilt(0);
+  while ((long)(millis() - servoDoneAt) < 0) {}
+  homed = true;
+  if (RELEASE_WHEN_IDLE) pan.disableOutputs();
+  Serial.println(F("READY"));
+}
+
+void handle(String cmd) {
+  cmd.trim();
+  if (cmd.length() == 0) return;
+  cmd.toUpperCase();
+
+  if (cmd == "HOME") { moving = false; doHome(); return; }
+  if (cmd == "STATUS") {
+    Serial.print(F("POS ")); Serial.print(stepsToDeg(pan.currentPosition()), 1);
+    Serial.print(' '); Serial.print(tiltNow, 1);
+    Serial.print(' '); Serial.println(homed ? 1 : 0);
+    return;
+  }
+
+  // PAN x / TILT y / PAN x TILT y : split into words, then read them in pairs
+  String words[4];
+  int n = 0, start = 0;
+  while (start < (int)cmd.length() && n < 4) {
+    int sp = cmd.indexOf(' ', start);
+    if (sp < 0) sp = cmd.length();
+    if (sp > start) words[n++] = cmd.substring(start, sp);
+    start = sp + 1;
+  }
+  bool gotPan = false, gotTilt = false;
+  float panDeg = 0, tiltDeg = 0;
+  for (int k = 0; k + 1 < n; k += 2) {
+    if (words[k] == "PAN")       { panDeg = words[k + 1].toFloat();  gotPan = true; }
+    else if (words[k] == "TILT") { tiltDeg = words[k + 1].toFloat(); gotTilt = true; }
+    else { Serial.print(F("ERR unknown command: ")); Serial.println(words[k]); return; }
+  }
+  if (n % 2 == 1) { Serial.println(F("ERR missing number")); return; }
+  if (!gotPan && !gotTilt) { Serial.println(F("ERR nothing to do")); return; }
+  if (gotPan && !homed)    { Serial.println(F("ERR not homed - send HOME first")); return; }
+
+  if (gotPan) {
+    pan.enableOutputs();
+    pan.moveTo(degToSteps(clampf(panDeg, PAN_MIN_DEG, PAN_MAX_DEG)));
+  }
+  if (gotTilt) setTilt(tiltDeg);
+  moving = true;
+}
+
+void setup() {
+  Serial.begin(BAUD);
+  pan.setMaxSpeed(PAN_MAX_SPEED);
+  pan.setAcceleration(PAN_ACCEL);
+  tilt.attach(PIN_TILT_SERVO);
+  setTilt(0);
+  Serial.println(F("# turret_nano ready - send HOME"));
+}
+
+void loop() {
+  // 1. read characters; a full line = one command
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n' || c == '\r') { if (line.length()) { handle(line); line = ""; } }
+    else if (line.length() < 64) line += c;
+  }
+  // 2. keep the stepper moving (AccelStepper needs this called constantly)
+  pan.run();
+  // 3. when both motors have arrived, say so once
+  if (moving && pan.distanceToGo() == 0 && (long)(millis() - servoDoneAt) >= 0) {
+    moving = false;
+    if (RELEASE_WHEN_IDLE) pan.disableOutputs();
+    Serial.println(F("DONE"));
+  }
+}
