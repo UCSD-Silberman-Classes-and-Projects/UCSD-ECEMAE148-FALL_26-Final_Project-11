@@ -1,0 +1,89 @@
+"""Talks to the Nano over USB serial. The Pi side of the turret.
+
+    turret = Turret()          # connects
+    turret.home()              # Nano finds its stop, goes straight ahead + level
+    turret.move(95, 20)        # pan 95 deg left, tilt 20 deg up; returns when the Nano says DONE
+    turret.pan, turret.tilt    # where we last told it to go
+
+Any problem (no reply, ERR, unplugged) raises TurretError, so the caller can give up cleanly.
+"""
+import time
+
+from . import settings as S
+
+
+class TurretError(Exception):
+    pass
+
+
+def clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+
+class Turret:
+    def __init__(self, port=None, baud=None, log=print, serial_factory=None):
+        self.log = log
+        self.pan = 0.0
+        self.tilt = 0.0
+        if serial_factory is None:
+            try:
+                import serial                              # pyserial
+            except ImportError:
+                raise TurretError("pyserial is not installed (pip install pyserial)")
+            serial_factory = serial.Serial
+        try:
+            self.ser = serial_factory(port or S.SERIAL_PORT, baud or S.SERIAL_BAUD, timeout=0.1)
+        except Exception as e:
+            raise TurretError("could not open %s: %s" % (port or S.SERIAL_PORT, e))
+        time.sleep(2.0)            # opening the port resets most Nanos; give it time to boot
+        self.ser.reset_input_buffer()
+
+    # ------------------------------------------------------------------ basic I/O
+    def _send(self, text):
+        try:
+            self.ser.write((text + "\n").encode())
+        except Exception as e:
+            raise TurretError("serial write failed: %s" % e)
+
+    def _wait_for(self, word, timeout):
+        """Read lines until one starts with `word` (READY / DONE). ERR or silence = failure."""
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            try:
+                raw = self.ser.readline()
+            except Exception as e:
+                raise TurretError("serial read failed: %s" % e)
+            line = raw.decode(errors="ignore").strip()
+            if not line or line.startswith("#"):          # nothing yet / human info line
+                continue
+            if line.startswith(word):
+                return line
+            if line.startswith("ERR"):
+                raise TurretError("Nano said: %s" % line)
+        raise TurretError("no %s from the Nano within %.0f s" % (word, timeout))
+
+    # ------------------------------------------------------------------ commands
+    def home(self):
+        self.log("Turret: homing")
+        self._send("HOME")
+        self._wait_for("READY", S.HOME_TIMEOUT_S)
+        self.pan, self.tilt = 0.0, 0.0
+        self.log("Turret: homed, straight ahead + level")
+
+    def move(self, pan, tilt):
+        """Go to (pan, tilt) in degrees, clamped to the limits. Returns the angles actually used."""
+        pan = round(clamp(pan, S.PAN_MIN_DEG, S.PAN_MAX_DEG), 1)
+        tilt = round(clamp(tilt, S.TILT_MIN_DEG, S.TILT_MAX_DEG), 1)
+        self._send("PAN %.1f TILT %.1f" % (pan, tilt))
+        self._wait_for("DONE", S.MOVE_TIMEOUT_S)
+        self.pan, self.tilt = pan, tilt
+        return pan, tilt
+
+    def straight_ahead(self):
+        return self.move(0.0, 0.0)
+
+    def close(self):
+        try:
+            self.ser.close()
+        except Exception:
+            pass
