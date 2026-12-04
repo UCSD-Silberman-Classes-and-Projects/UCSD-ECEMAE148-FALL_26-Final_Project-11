@@ -39,10 +39,11 @@ DATA_DIR = os.environ.get("MC_DATA_DIR", os.path.join(HOME, "mission_data"))  # 
 HISTORY_FILE = os.path.join(DATA_DIR, "history.jsonl")
 
 # ---------------------------------------------------------------- email
-EMAIL_ENABLED = False       # False = write emails to DATA_DIR/outbox instead of sending
-EMAIL_FROM = "your.robot.account@gmail.com"
-EMAIL_TO = ["you@ucsd.edu"]
-EMAIL_APP_PASSWORD = os.environ.get("MC_EMAIL_APP_PASSWORD", "")  # set in the shell, not here
+EMAIL_FROM = "mae148t11tester@gmail.com"   # the Gmail account the app password belongs to
+EMAIL_TO = ["mae148t11tester@gmail.com"]     # who gets the alerts (add more addresses here)
+EMAIL_APP_PASSWORD = os.environ.get("MC_EMAIL_APP_PASSWORD", "").replace(" ", "")  # set in the shell, NEVER in this file
+# Real emails go out only when the password is set; otherwise they're saved to DATA_DIR/outbox.
+EMAIL_ENABLED = bool(EMAIL_APP_PASSWORD)
 SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = 587
 EMAIL_ON_EACH_FAULT = True  # instant email when a checkpoint has a fault
@@ -67,3 +68,14 @@ LED_ACTIONS = {
     "multiple":  "Re-scan or check by hand - reading unclear",
 }
 ACTION_INTERMITTENT = "Watch - faulty before, OK now"
+
+# Instant alert emails: subject tag + headline per state. The "what to do" line comes from
+# LED_ACTIONS above, so the email and the lap report always give the same action.
+ALERT_STYLE = {
+    "red":       ("FAULT",       "Board is reporting a fault"),
+    "yellow":    ("WARNING",     "Board is degraded but still working"),
+    "blue":      ("MAINTENANCE", "Board is marked as being fixed"),
+    "none":      ("OFFLINE",     "Board has no LEDs lit - no power or offline"),
+    "not_found": ("NOT FOUND",   "Robot could not find the board"),
+    "multiple":  ("UNCLEAR",     "More than one LED looked lit"),
+}

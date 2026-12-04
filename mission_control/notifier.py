@@ -40,14 +40,18 @@ def send_email(subject, body, image_path=None):
 
 
 def fault_alert_text(cp, lap, result):
-    """Instant alert, written by plain code so it never waits on the LLM."""
+    """Instant alert, written by plain code so it never waits on the LLM.
+    Worded per state (config.ALERT_STYLE); the action is the same one the lap report uses (config.LED_ACTIONS)."""
     name = config.CHECKPOINTS[cp]["name"]
-    meaning = config.LED_STATES.get(result["actual"], result["actual"])
-    want = config.LED_STATES.get(result["expected"], result["expected"])
+    actual, expected = result["actual"], result["expected"]
+    tag, headline = config.ALERT_STYLE.get(actual, ("FAULT", "Unexpected reading: %s" % actual))
+    action = getattr(config, "LED_ACTIONS", {}).get(actual, "Check the board by hand")
     body = "\n".join([
-        "Inspection robot: fault at %s (lap %d)" % (name, lap), "",
-        "  Detected: %s - %s" % (result["actual"].upper(), meaning),
-        "  Expected: %s - %s" % (result["expected"].upper(), want), "",
-        "Full lap report follows at the end of the lap."])
-    subject = "[FAULT] %s: %s" % (name, result["actual"].upper())
+        "%s - %s (lap %d)" % (headline, name, lap), "",
+        "  Seen:     %s - %s" % (actual.upper(), config.LED_STATES.get(actual, actual)),
+        "  Expected: %s - %s" % (expected.upper(), config.LED_STATES.get(expected, expected)), "",
+        "What to do: " + action, "",
+        "Time: " + time.strftime("%Y-%m-%d %H:%M:%S"),
+        "The full lap report follows at the end of the lap."])
+    subject = "[%s] %s: %s" % (tag, name, actual.upper())
     return subject, body
