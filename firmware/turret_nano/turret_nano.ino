@@ -22,21 +22,38 @@
   Tilt: hobby servo.
 
   Libraries: AccelStepper (install from Library Manager), Servo (built in).
+  Also runs on a Seeed XIAO ESP32-S3 (stand-in board): select "XIAO_ESP32S3", set
+  Tools -> USB CDC On Boot -> Enabled, and install the ESP32Servo library. On the Pi it
+  shows up as /dev/ttyACM0 instead of /dev/ttyUSB0. Its pins are set separately below.
 
   >>> CHECK BEFORE POWERING: the L298N does NOT limit motor current. Make sure the
   >>> supply voltage suits the motor's rated current / coil resistance (see team notes).
 */
 
 #include <AccelStepper.h>
-#include <Servo.h>
+#if defined(ARDUINO_ARCH_ESP32)
+  #include <ESP32Servo.h>                // ESP32 boards (XIAO ESP32-S3 stand-in)
+#else
+  #include <Servo.h>                     // Nano
+#endif
 
 // ============================== SETTINGS (fill in / tune on the real turret) ==============================
 // Pins: L298N IN1..IN4 -> Nano pins. If the motor buzzes but doesn't turn, swap the middle two numbers.
+#if defined(ARDUINO_ARCH_ESP32)
+// XIAO ESP32-S3: use the pins as printed on the board (D0..D4). 3.3 V logic works with the L298N.
+const int PIN_IN1 = D0;
+const int PIN_IN2 = D1;
+const int PIN_IN3 = D2;
+const int PIN_IN4 = D3;
+const int PIN_TILT_SERVO = D4;
+#else
+// Nano
 const int PIN_IN1 = 8;
 const int PIN_IN2 = 9;
 const int PIN_IN3 = 10;
 const int PIN_IN4 = 11;
-const int PIN_TILT_SERVO = 6;          // TBD: confirm with the team
+const int PIN_TILT_SERVO = 6;
+#endif
 
 // Pan geometry
 const float STEPS_PER_REV   = 200.0;   // 1.8 deg per step, direct drive (no gears)
@@ -149,7 +166,12 @@ void setup() {
   Serial.begin(BAUD);
   pan.setMaxSpeed(PAN_MAX_SPEED);
   pan.setAcceleration(PAN_ACCEL);
+#if defined(ARDUINO_ARCH_ESP32)
+  tilt.setPeriodHertz(50);              // standard 50 Hz servo signal
+  tilt.attach(PIN_TILT_SERVO, 500, 2400);
+#else
   tilt.attach(PIN_TILT_SERVO);
+#endif
   setTilt(0);
   Serial.println(F("# turret_nano ready - send HOME"));
 }
