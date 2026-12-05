@@ -117,9 +117,17 @@ void setTilt(float deg) {
 
 void doHome() {
   if (!HOME_AGAINST_STOP) {
-    Serial.println(F("# homing: taking the current direction as straight ahead"));
     pan.enableOutputs();
-    pan.setCurrentPosition(0);
+    if (homed) {
+      // Already know where straight ahead is (the board kept running while the Pi program restarted):
+      // turn back to it instead of re-zeroing wherever the turret happens to point now.
+      Serial.println(F("# already homed: turning back to straight ahead"));
+      pan.moveTo(0);
+      pan.runToPosition();
+    } else {
+      Serial.println(F("# homing: taking the current direction as straight ahead"));
+      pan.setCurrentPosition(0);
+    }
     setTilt(0);
     while ((long)(millis() - servoDoneAt) < 0) {}
     homed = true;
