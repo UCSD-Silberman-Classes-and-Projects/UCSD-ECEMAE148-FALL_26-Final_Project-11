@@ -38,7 +38,8 @@
 #endif
 
 // ============================== SETTINGS (fill in / tune on the real turret) ==============================
-// Pins: L298N IN1..IN4 -> Nano pins. If the motor buzzes but doesn't turn, swap the middle two numbers.
+// Pins: L298N IN1..IN4 -> board pins. If the motor buzzes/jitters instead of turning, one coil's two wires
+// are on the wrong OUT pair: each coil must be on OUT1+OUT2 or OUT3+OUT4.
 #if defined(ARDUINO_ARCH_ESP32)
 // XIAO ESP32-S3: use the pins as printed on the board (D0..D4). 3.3 V logic works with the L298N.
 const int PIN_IN1 = D0;
@@ -57,16 +58,22 @@ const int PIN_TILT_SERVO = 6;
 
 // Pan geometry
 const float STEPS_PER_REV   = 200.0;   // 1.8 deg per step, direct drive (no gears)
-const int   PAN_DIR         = 1;       // flip to -1 if "PAN 90" turns RIGHT instead of left
-const float STOP_AT_DEG     = -180.0;  // where the mechanical stop is, measured from straight ahead
+const int   PAN_DIR         = 1;       // flip to -1 if "PAN 90" turns RIGHT (clockwise from above) instead of left
+const float STOP_AT_DEG     = -180.0;  // where the mechanical stop is, measured from straight ahead (directly behind)
                                        //   (homing turns toward it, i.e. toward negative pan)
-const float PAN_MIN_DEG     = -175.0;  // never command closer than this to the stop
-const float PAN_MAX_DEG     =  175.0;  // other end of the allowed range (cables)
+// The turret can turn almost a full circle, from just past the stop round to just before it.
+// Angles the Pi asks for that fall on the far side of the stop are reached by going the other way round.
+const float PAN_MIN_DEG     = STOP_AT_DEG + 5.0;     // never closer than 5 deg to the stop
+const float PAN_MAX_DEG     = STOP_AT_DEG + 355.0;   // ...on either side of it
 const float HOME_TRAVEL_DEG = 380.0;   // how far homing turns to be sure it reaches the stop
 
+// Homing: false = "HOME" just takes the current direction as straight ahead (point the turret
+// forward by hand before powering up). true = drive slowly into the hard stop to find it.
+const bool  HOME_AGAINST_STOP = false;
+
 // Pan speed (steps per second)
-const float PAN_MAX_SPEED   = 300.0;
-const float PAN_ACCEL       = 400.0;   // gentle, so it doesn't skip steps
+const float PAN_MAX_SPEED   = 80.0;    // steps/s (= 144 deg/s); 300 stalled the 5 V motor
+const float PAN_ACCEL       = 100.0;   // gentle, so it doesn't skip steps
 const float HOME_SPEED      = 80.0;    // slow and quiet into the stop
 const bool  RELEASE_WHEN_IDLE = false; // true = switch the coils off when not moving (cooler, but can drift)
 
@@ -80,7 +87,7 @@ const float SERVO_MS_PER_DEG = 3.0;    // rough servo speed, used to know when i
 const long  BAUD = 115200;
 // ==========================================================================================================
 
-AccelStepper pan(AccelStepper::FULL4WIRE, PIN_IN1, PIN_IN3, PIN_IN2, PIN_IN4);
+AccelStepper pan(AccelStepper::FULL4WIRE, PIN_IN1, PIN_IN2, PIN_IN3, PIN_IN4);   // L298N: IN1/IN2 = coil A, IN3/IN4 = coil B
 Servo tilt;
 
 bool homed = false;
@@ -93,6 +100,13 @@ long degToSteps(float deg) { return lround(deg * STEPS_PER_REV / 360.0) * PAN_DI
 float stepsToDeg(long steps) { return steps * PAN_DIR * 360.0 / STEPS_PER_REV; }
 float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
+// Pan angle the Pi asked for -> the same direction within the turret's reachable range.
+float panTarget(float deg) {
+  while (deg < PAN_MIN_DEG) deg += 360.0;
+  while (deg > PAN_MAX_DEG) deg -= 360.0;
+  return clampf(deg, PAN_MIN_DEG, PAN_MAX_DEG);
+}
+
 void setTilt(float deg) {
   deg = clampf(deg, TILT_MIN_DEG, TILT_MAX_DEG);
   float change = fabs(deg - tiltNow);
@@ -102,6 +116,16 @@ void setTilt(float deg) {
 }
 
 void doHome() {
+  if (!HOME_AGAINST_STOP) {
+    Serial.println(F("# homing: taking the current direction as straight ahead"));
+    pan.enableOutputs();
+    pan.setCurrentPosition(0);
+    setTilt(0);
+    while ((long)(millis() - servoDoneAt) < 0) {}
+    homed = true;
+    Serial.println(F("READY"));
+    return;
+  }
   Serial.println(F("# homing: turning slowly into the stop"));
   pan.enableOutputs();
   pan.setMaxSpeed(HOME_SPEED);
@@ -156,7 +180,7 @@ void handle(String cmd) {
 
   if (gotPan) {
     pan.enableOutputs();
-    pan.moveTo(degToSteps(clampf(panDeg, PAN_MIN_DEG, PAN_MAX_DEG)));
+    pan.moveTo(degToSteps(panTarget(panDeg)));
   }
   if (gotTilt) setTilt(tiltDeg);
   moving = true;

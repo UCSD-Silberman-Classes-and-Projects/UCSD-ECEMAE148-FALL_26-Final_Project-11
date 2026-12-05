@@ -47,6 +47,8 @@ bash start_mission.sh stop
 Windows: 0 rtk · 1 mission · 2 bridge · 3 vision · 4 donkey. `Ctrl-b <number>` switches,
 `Ctrl-b d` leaves it running, `tmux attach -t team11` gets back in.
 Wait for fix 4 (RTK fixed) or 5 (float) in window 0 before driving.
+**Before powering the car: turn the turret by hand to point straight ahead.** `HOME` takes its
+current direction as straight ahead (it no longer drives into the hard stop).
 Dashboard: `http://<pi-ip>:5000`.
 
 ## Checks without the car
