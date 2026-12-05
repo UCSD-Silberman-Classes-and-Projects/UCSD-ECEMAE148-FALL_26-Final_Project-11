@@ -41,12 +41,12 @@
 // Pins: L298N IN1..IN4 -> board pins. If the motor buzzes/jitters instead of turning, one coil's two wires
 // are on the wrong OUT pair: each coil must be on OUT1+OUT2 or OUT3+OUT4.
 #if defined(ARDUINO_ARCH_ESP32)
-// XIAO ESP32-S3: use the pins as printed on the board (D0..D4). 3.3 V logic works with the L298N.
+// XIAO ESP32-S3: use the pins as printed on the board (D0..D3 + D8). 3.3 V logic works with the L298N.
 const int PIN_IN1 = D0;
 const int PIN_IN2 = D1;
 const int PIN_IN3 = D2;
 const int PIN_IN4 = D3;
-const int PIN_TILT_SERVO = D4;
+const int PIN_TILT_SERVO = D8;
 #else
 // Nano
 const int PIN_IN1 = 8;
