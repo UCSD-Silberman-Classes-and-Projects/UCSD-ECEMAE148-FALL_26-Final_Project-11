@@ -33,8 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_BLOB = os.environ.get("VISION_BLOB", os.path.join(HERE, "board.blob"))
 MODEL_JSON = os.environ.get("VISION_JSON", os.path.join(HERE, "board.json"))
 CONF_THRESHOLD = 0.5        # the scanner applies its own DETECT_CONF on top of this
-EXPOSURE_US = 10000         # fixed exposure (Senx's tuning); None = auto exposure
-ISO = 400                   # sensor gain used with the fixed exposure (100-1600)
+EXPOSURE_US = int(os.environ.get("VISION_EXPOSURE_US", "10000"))   # fixed exposure (night tuning 10000); daylight needs ~500-2000. 0 = auto
+ISO = int(os.environ.get("VISION_ISO", "400"))                     # sensor gain 100-1600 (daylight: 100)
 FPS = 15
 CROP_PAD = 0.05             # grow the YOLO box by 5% each side before reading LEDs
 MULTIPLE_RATIO = 0.5        # 2nd colour at least this big (vs the biggest) -> "multiple"
