@@ -121,6 +121,7 @@ def main():
         return x - dy / n * off, y + dx / n * off
 
     dt, d, lap = 0.05, 0.0, 1
+    scanned = set()
     print("Simulating %d lap(s) of %.1f m at %.1f m/s" % (a.laps, L, a.speed))
     while True:
         if d >= L - 0.01:
@@ -137,7 +138,9 @@ def main():
         try:
             data, _ = rx.recvfrom(256)
             p = data.decode().split()
-            if p[0] == "ARRIVED" and int(p[1]) != a.skip_cp:
+            key = (int(p[1]), int(p[2])) if p[0] == "ARRIVED" else None
+            if key and key[0] != a.skip_cp and key not in scanned:   # the car repeats ARRIVED every 1 s; scan once
+                scanned.add(key)
                 threading.Thread(target=scan, args=(int(p[1]), int(p[2])), daemon=True).start()
         except socket.timeout:
             pass
