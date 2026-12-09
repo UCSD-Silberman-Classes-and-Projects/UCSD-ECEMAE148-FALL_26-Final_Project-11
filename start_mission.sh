@@ -79,7 +79,12 @@ win 1 mission "cd $MISSION && $ENV_PY -u mission_control.py"
 # 2: bridge (UDP <-> ROS) and 3: vision, inside the container
 win 2 bridge "$(in_ros 'ros2 run checkpoint_bridge bridge_node')"
 if [ "$MODE" = "turret" ]; then
-    win 3 vision "$(in_ros 'ros2 run inspector inspector_node')"
+    # find the XIAO by name: the VESC is also a ttyACM device, so ttyACM0 might be the VESC
+    XIAO=$(ls /dev/serial/by-id/*Espressif* 2>/dev/null | head -1)
+    TURRET_PORT=$( [ -n "$XIAO" ] && readlink -f "$XIAO" )
+    if [ -z "$TURRET_PORT" ]; then echo "WARNING: XIAO (turret) not found in /dev/serial/by-id - is it plugged in?"
+    else echo "Turret XIAO is $TURRET_PORT"; fi
+    win 3 vision "docker exec -it -e TURRET_PORT=$TURRET_PORT $CONTAINER bash -c '$ROS && ros2 run inspector inspector_node'"
 else
     win 3 vision "$(in_ros 'ros2 run checkpoint_bridge fake_vision')"
 fi

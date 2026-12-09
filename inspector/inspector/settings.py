@@ -5,9 +5,10 @@ Angles: pan 0 = straight ahead along the car, + = left. Tilt 0 = level, + = up.
 """
 
 # ---------------------------------------------------------------- Nano connection
-# Use the /dev/serial/by-id/... name once known: it never swaps with the GPS port after a reboot.
-SERIAL_PORT = "/dev/ttyACM0"        # the XIAO ESP32-S3 (the GPS is /dev/ttyUSB*, so they can't swap).
-                                    # If it isn't there, turret.py tries the other /dev/ttyACM* ports.
+# The VESC is ALSO a /dev/ttyACM* device, so ttyACM0 may be the VESC, not the XIAO.
+# start_mission.sh finds the XIAO by its by-id name and passes the real port in TURRET_PORT.
+import os
+SERIAL_PORT = os.environ.get("TURRET_PORT", "/dev/ttyACM0")
 SERIAL_BAUD = 115200
 HOME_TIMEOUT_S = 60                 # homing turns slowly up to ~380 deg
 MOVE_TIMEOUT_S = 10                 # longest a single move may take before we call it a failure
