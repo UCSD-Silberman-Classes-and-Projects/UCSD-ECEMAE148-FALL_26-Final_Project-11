@@ -37,7 +37,7 @@ SWEEP_PAN_STEP = 30.0
 SWEEP_TILTS = [0.0, 20.0, -10.0]     # TBD: depends on board heights
 
 # ---------------------------------------------------------------- detection + centring
-DETECT_CONF = 0.40                  # YOLO confidence needed to count as "board seen"
+DETECT_CONF = 0.60                  # YOLO confidence to count as "board seen". Indoors: real board 0.53-0.70, background lights 0.50-0.56. Recheck outdoors.
 CENTRE_TOLERANCE = 0.15             # "centred enough": box centre within 15% of the image centre
 EDGE_MARGIN_PX = 4                  # box closer than this to an image edge = board may be cut off
 FILL_FRACTION = 0.80                # box this big (of the image) = board fills the view, counts as centred
