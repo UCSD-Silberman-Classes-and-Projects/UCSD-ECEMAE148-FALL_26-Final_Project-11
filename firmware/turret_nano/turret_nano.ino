@@ -12,6 +12,7 @@
     TILT 20                    tilt to 20 deg (+ = up, 0 = level)           DONE
     PAN 95 TILT 20             both at once                                DONE
     STATUS                     -                                           POS <pan> <tilt> <homed 0/1>
+    SERVO 75                   (calibration) tilt servo to raw angle 0-180  # servo raw angle 75
     anything else              nothing                                     ERR <reason>
 
   Lines starting with '#' are just information for humans; the Pi ignores them.
@@ -78,10 +79,10 @@ const float HOME_SPEED      = 80.0;    // slow and quiet into the stop
 const bool  RELEASE_WHEN_IDLE = false; // true = switch the coils off when not moving (cooler, but can drift)
 
 // Tilt servo
-const int   TILT_LEVEL_ANGLE = 90;     // TBD: servo angle where the camera is level
+const int   TILT_LEVEL_ANGLE = 39;     // servo angle where the camera is level: 39 deg up from the bottom (CAD). Confirm with SERVO 39
 const int   TILT_DIR         = 1;      // flip to -1 if "TILT 20" points DOWN
-const float TILT_MIN_DEG     = -30.0;  // TBD: limits of the mount, relative to level
-const float TILT_MAX_DEG     =  60.0;
+const float TILT_MIN_DEG     = -34.0;  // down from level: servo 5, just above the bottom (servo 0)
+const float TILT_MAX_DEG     =  40.0;  // up from level: servo 79, below 90 which strained against the upper end
 const float SERVO_MS_PER_DEG = 3.0;    // rough servo speed, used to know when it has arrived
 
 const long  BAUD = 115200;
@@ -159,6 +160,14 @@ void handle(String cmd) {
   cmd.toUpperCase();
 
   if (cmd == "HOME") { moving = false; doHome(); return; }
+  if (cmd.startsWith("SERVO ")) {
+    // Calibration only: move the tilt servo to a raw angle (0-180), ignoring the limits,
+    // to find which angle is level and how far it can safely go up and down.
+    int a = constrain(cmd.substring(6).toInt(), 0, 180);
+    tilt.write(a);
+    Serial.print(F("# servo raw angle ")); Serial.println(a);
+    return;
+  }
   if (cmd == "STATUS") {
     Serial.print(F("POS ")); Serial.print(stepsToDeg(pan.currentPosition()), 1);
     Serial.print(' '); Serial.print(tiltNow, 1);
