@@ -81,10 +81,10 @@ const bool  RELEASE_WHEN_IDLE = false; // true = also release after EVERY move. 
                                        // during a scan. The Pi sends RELEASE once a checkpoint is finished instead.
 
 // Tilt servo
-const int   TILT_LEVEL_ANGLE = 39;     // servo angle where the camera is level: 39 deg up from the bottom (CAD). Confirm with SERVO 39
-const int   TILT_DIR         = 1;      // flip to -1 if "TILT 20" points DOWN
-const float TILT_MIN_DEG     = -34.0;  // down from level: servo 5, just above the bottom (servo 0)
-const float TILT_MAX_DEG     =  40.0;  // up from level: servo 79, below 90 which strained against the upper end
+const int   TILT_LEVEL_ANGLE = 165;    // servo angle where the camera is level (measured on the turret)
+const int   TILT_DIR         = -1;     // bigger servo angle = DOWN on our turret (measured): servo = 165 - tilt
+const float TILT_MIN_DEG     = -15.0;  // down: servo 180 = the servo's own limit (the mount's bottom is further)
+const float TILT_MAX_DEG     =  70.0;  // up: servo 95, 5 deg short of the top stop (servo 90)
 const float SERVO_MS_PER_DEG = 3.0;    // rough servo speed, used to know when it has arrived
 
 const long  BAUD = 115200;
