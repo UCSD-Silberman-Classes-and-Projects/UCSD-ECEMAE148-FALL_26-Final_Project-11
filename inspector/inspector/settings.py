@@ -22,8 +22,8 @@ SETTLE_S = 1.0                      # wait after every move before taking a pict
 TIME_BUDGET_S = 90.0                # give up on a checkpoint after this; car's limit is 120 s
 
 # ---------------------------------------------------------------- camera (OAK-D Lite colour camera)
-CAMERA_HFOV_DEG = 69.0              # how wide the camera sees
-CAMERA_VFOV_DEG = 54.0              # how tall the camera sees
+CAMERA_HFOV_DEG = 42.0              # field of view of the 640x640 PREVIEW (centre square crop of 1080p), not the full sensor (69)
+CAMERA_VFOV_DEG = 42.0              # square preview -> same as horizontal. Only used for centring nudges.
 
 # ---------------------------------------------------------------- where to look first
 # Used only when the ARRIVED message has no GPS aiming (pan/tilt). (pan, tilt) per checkpoint.
