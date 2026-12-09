@@ -71,6 +71,9 @@ else
         docker exec $CONTAINER python3 -c "import $mod" 2>/dev/null \
             || echo "  NOTE: python module '$mod' missing in the container (the inspector needs it)"
     done
+    # vision.py uses the depthai v2 API (v3 renamed YoloDetectionNetwork)
+    docker exec $CONTAINER python3 -c "import depthai,sys; sys.exit(depthai.__version__[0] != '2')" 2>/dev/null \
+        || echo "  NOTE: container needs depthai v2:  docker exec $CONTAINER python3 -m pip install depthai==2.30.0.0 --break-system-packages"
 fi
 
 # ---------------------------------------------------------------- reminders

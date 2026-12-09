@@ -39,6 +39,7 @@ FPS = 15
 CROP_PAD = 0.05             # grow the YOLO box by 5% each side before reading LEDs
 MULTIPLE_RATIO = 0.5        # 2nd colour at least this big (vs the biggest) -> "multiple"
 GRAB_TIMEOUT_S = 2.0
+USB2 = os.environ.get("VISION_USB2", "0") == "1"   # force USB 2: less power draw, fixes crashes on a weak port
 
 
 class Box:
@@ -122,7 +123,7 @@ class Vision:
         xo_det.setStreamName("dets")
         det.out.link(xo_det.input)
 
-        self._device = dai.Device(p)
+        self._device = dai.Device(p, usb2Mode=True) if USB2 else dai.Device(p)
         self._q_frames = self._device.getOutputQueue("frame", maxSize=1, blocking=False)
         self._q_dets = self._device.getOutputQueue("dets", maxSize=1, blocking=False)
 
