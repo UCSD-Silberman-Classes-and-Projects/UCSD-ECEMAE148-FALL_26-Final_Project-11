@@ -125,6 +125,10 @@ void attachTilt() {
 void releaseMotors() {
   pan.disableOutputs();
   if (tilt.attached()) tilt.detach();
+  // Hold the signal pin LOW: a floating pin picks up noise, which a servo can read as
+  // "go to the end" (seen on the turret: it drove itself all the way up).
+  pinMode(PIN_TILT_SERVO, OUTPUT);
+  digitalWrite(PIN_TILT_SERVO, LOW);
 }
 void releaseIdle() {                    // after a single move: only if RELEASE_WHEN_IDLE
   if (RELEASE_WHEN_IDLE) releaseMotors();
