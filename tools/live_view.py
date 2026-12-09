@@ -131,6 +131,14 @@ def main():
                 c = (0, 220, 0) if good else (0, 140, 255)
                 p1 = (int(o.xmin * 640), int(o.ymin * 640))
                 p2 = (int(o.xmax * 640), int(o.ymax * 640))
+                if good:   # mark each bright spot the colour reader found, with its hue number
+                    px, py = box.w * V.CROP_PAD, box.h * V.CROP_PAD
+                    ox, oy = int(max(0, box.x1 - px)), int(max(0, box.y1 - py))
+                    for led in V.find_leds(reader._crop(frame, box)):
+                        lx, ly = ox + led["center"][0], oy + led["center"][1]
+                        cv2.circle(frame, (lx, ly), 12, (255, 255, 255), 2)
+                        cv2.putText(frame, "%s h%d" % (led["color"], led["hue"]), (lx + 14, ly + 5),
+                                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
                 cv2.rectangle(frame, p1, p2, c, 2)
                 cv2.putText(frame, "%.2f %s" % (o.confidence, colour), (p1[0], max(p1[1] - 6, 14)),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.6, c, 2)

@@ -23,6 +23,18 @@ DEFAULT_S_MIN = 140    # how colorful the glow ring must be to read a hue
 MIN_AREA = 6          # ignore bright specks smaller than this (pixels)
 
 
+def circular_median_hue(hues):
+    """Median hue that understands the wrap-around (179 is next to 0).
+    Red LEDs give hues on BOTH ends (e.g. 2 and 176). A plain median of those can land
+    in the middle (~90) and red gets read as blue. So: find the average direction on the
+    hue circle, measure every pixel relative to it (-90..+90), take the median of that."""
+    h = np.asarray(hues, dtype=np.float64)
+    ang = h * (2 * np.pi / 180.0)
+    ref = (np.degrees(np.arctan2(np.sin(ang).mean(), np.cos(ang).mean())) / 2.0) % 180.0
+    rel = (h - ref + 90.0) % 180.0 - 90.0
+    return int(round(ref + np.median(rel))) % 180
+
+
 def classify_hue(h):
     for name, ranges in HUE_RANGES.items():
         if any(lo <= h <= hi for lo, hi in ranges):
@@ -57,7 +69,7 @@ def find_leds(crop, v_min=DEFAULT_V_MIN, s_min=DEFAULT_S_MIN, min_area=MIN_AREA)
         glow = cv2.bitwise_and(cv2.dilate(mask, kernel), sat_ok)
         if not np.any(glow):
             continue
-        hue = int(np.median(H[glow > 0]))
+        hue = circular_median_hue(H[glow > 0])
         x, y, w, h = cv2.boundingRect(c)
         found.append({"color": classify_hue(hue), "hue": hue, "area": float(area),
                       "center": (x + w // 2, y + h // 2)})
