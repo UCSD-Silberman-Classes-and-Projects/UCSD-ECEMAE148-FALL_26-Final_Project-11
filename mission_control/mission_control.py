@@ -203,6 +203,15 @@ def handle_scan(msg):
 
     with LOCK:
         e = lap_entry(lap)[cp]
+        if e.get("status") in ("ok", "fault"):      # already have this checkpoint's result this lap
+            dup = True
+        else:
+            dup = False
+    if dup:
+        event("Lap %d: duplicate result for CP%d ignored" % (lap, cp), "warn")
+        return {"cp": cp, "lap": lap, "duplicate": True}
+    with LOCK:
+        e = lap_entry(lap)[cp]
         late = lap in STATE["finalized"]
         e.update({"status": "ok" if result["ok"] else "fault", "result": result, "image": image, "t": now()})
     name = config.CHECKPOINTS[cp]["name"]
