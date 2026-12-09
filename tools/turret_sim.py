@@ -46,6 +46,10 @@ class FakeNano:
             self.homed, self.pan, self.tilt = True, 0.0, 0.0
             self.out.append("READY")
             return
+        if cmd == "RELEASE":                               # motors off, position kept
+            self.released = True
+            self.out.append("DONE")
+            return
         if self.fail_after is not None and self.moves >= self.fail_after:
             return                                         # silence: unplugged / crashed
         vals = dict(zip(words[0::2], words[1::2]))
@@ -60,6 +64,7 @@ class FakeNano:
         # stepper ~300 steps/s = 540 deg/s plus accel; servo ~3 ms/deg
         self.clock.sleep(max(abs(new_pan - self.pan) / 400 + 0.2, abs(new_tilt - self.tilt) * 0.003 + 0.15))
         self.pan, self.tilt = new_pan, new_tilt
+        self.released = False
         self.moves += 1
         self.out.append("DONE")
 

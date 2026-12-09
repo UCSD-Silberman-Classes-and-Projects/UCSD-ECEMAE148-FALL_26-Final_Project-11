@@ -13,7 +13,7 @@ MOVE_TIMEOUT_S = 10                 # longest a single move may take before we c
 
 # ---------------------------------------------------------------- turret limits (same as the Nano's)
 PAN_MIN_DEG, PAN_MAX_DEG = -175.0, 175.0
-TILT_MIN_DEG, TILT_MAX_DEG = -30.0, 60.0     # TBD
+TILT_MIN_DEG, TILT_MAX_DEG = -15.0, 70.0     # measured on the turret (same as the firmware)
 
 # ---------------------------------------------------------------- timing
 SETTLE_S = 1.0                      # wait after every move before taking a picture (no blur)

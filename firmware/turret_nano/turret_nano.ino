@@ -12,6 +12,8 @@
     TILT 20                    tilt to 20 deg (+ = up, 0 = level)           DONE
     PAN 95 TILT 20             both at once                                DONE
     STATUS                     -                                           POS <pan> <tilt> <homed 0/1>
+    RELEASE                    motors off to save battery (keeps position)  DONE
+    SERVO 75                   (calibration) tilt servo to raw angle 0-180  # servo raw angle 75
     anything else              nothing                                     ERR <reason>
 
   Lines starting with '#' are just information for humans; the Pi ignores them.
@@ -75,13 +77,14 @@ const bool  HOME_AGAINST_STOP = false;
 const float PAN_MAX_SPEED   = 80.0;    // steps/s (= 144 deg/s); 300 stalled the 5 V motor
 const float PAN_ACCEL       = 100.0;   // gentle, so it doesn't skip steps
 const float HOME_SPEED      = 80.0;    // slow and quiet into the stop
-const bool  RELEASE_WHEN_IDLE = false; // true = switch the coils off when not moving (cooler, but can drift)
+const bool  RELEASE_WHEN_IDLE = false; // true = also release after EVERY move. Keep false: the motors must hold
+                                       // during a scan. The Pi sends RELEASE once a checkpoint is finished instead.
 
 // Tilt servo
-const int   TILT_LEVEL_ANGLE = 90;     // TBD: servo angle where the camera is level
-const int   TILT_DIR         = 1;      // flip to -1 if "TILT 20" points DOWN
-const float TILT_MIN_DEG     = -30.0;  // TBD: limits of the mount, relative to level
-const float TILT_MAX_DEG     =  60.0;
+const int   TILT_LEVEL_ANGLE = 165;    // servo angle where the camera is level (measured on the turret)
+const int   TILT_DIR         = -1;     // bigger servo angle = DOWN on our turret (measured): servo = 165 - tilt
+const float TILT_MIN_DEG     = -15.0;  // down: servo 180 = the servo's own limit (the mount's bottom is further)
+const float TILT_MAX_DEG     =  70.0;  // up: servo 95, 5 deg short of the top stop (servo 90)
 const float SERVO_MS_PER_DEG = 3.0;    // rough servo speed, used to know when it has arrived
 
 const long  BAUD = 115200;
@@ -107,7 +110,32 @@ float panTarget(float deg) {
   return clampf(deg, PAN_MIN_DEG, PAN_MAX_DEG);
 }
 
+void attachTilt() {
+#if defined(ARDUINO_ARCH_ESP32)
+  tilt.setPeriodHertz(50);              // standard 50 Hz servo signal
+  tilt.attach(PIN_TILT_SERVO, 500, 2400);
+#else
+  tilt.attach(PIN_TILT_SERVO);
+#endif
+}
+
+// Switch both motors off to save battery while driving between checkpoints: stepper coils off
+// (~1 A saved), servo signal off (goes limp). The board still remembers where it is; the next
+// PAN/TILT wakes both up. A hard knock while released can't be detected.
+void releaseMotors() {
+  pan.disableOutputs();
+  if (tilt.attached()) tilt.detach();
+  // Hold the signal pin LOW: a floating pin picks up noise, which a servo can read as
+  // "go to the end" (seen on the turret: it drove itself all the way up).
+  pinMode(PIN_TILT_SERVO, OUTPUT);
+  digitalWrite(PIN_TILT_SERVO, LOW);
+}
+void releaseIdle() {                    // after a single move: only if RELEASE_WHEN_IDLE
+  if (RELEASE_WHEN_IDLE) releaseMotors();
+}
+
 void setTilt(float deg) {
+  if (!tilt.attached()) attachTilt();    // wake the servo up if it was released
   deg = clampf(deg, TILT_MIN_DEG, TILT_MAX_DEG);
   float change = fabs(deg - tiltNow);
   tiltNow = deg;
@@ -131,6 +159,7 @@ void doHome() {
     setTilt(0);
     while ((long)(millis() - servoDoneAt) < 0) {}
     homed = true;
+    releaseMotors();                     // idle until the first checkpoint
     Serial.println(F("READY"));
     return;
   }
@@ -149,7 +178,7 @@ void doHome() {
   setTilt(0);
   while ((long)(millis() - servoDoneAt) < 0) {}
   homed = true;
-  if (RELEASE_WHEN_IDLE) pan.disableOutputs();
+  releaseIdle();
   Serial.println(F("READY"));
 }
 
@@ -159,6 +188,16 @@ void handle(String cmd) {
   cmd.toUpperCase();
 
   if (cmd == "HOME") { moving = false; doHome(); return; }
+  if (cmd == "RELEASE") { moving = false; releaseMotors(); Serial.println(F("DONE")); return; }
+  if (cmd.startsWith("SERVO ")) {
+    // Calibration only: move the tilt servo to a raw angle (0-180), ignoring the limits,
+    // to find which angle is level and how far it can safely go up and down.
+    int a = constrain(cmd.substring(6).toInt(), 0, 180);
+    if (!tilt.attached()) attachTilt();
+    tilt.write(a);              // stays powered until the next move finishes, so you can look at it
+    Serial.print(F("# servo raw angle ")); Serial.println(a);
+    return;
+  }
   if (cmd == "STATUS") {
     Serial.print(F("POS ")); Serial.print(stepsToDeg(pan.currentPosition()), 1);
     Serial.print(' '); Serial.print(tiltNow, 1);
@@ -198,13 +237,10 @@ void setup() {
   Serial.begin(BAUD);
   pan.setMaxSpeed(PAN_MAX_SPEED);
   pan.setAcceleration(PAN_ACCEL);
-#if defined(ARDUINO_ARCH_ESP32)
-  tilt.setPeriodHertz(50);              // standard 50 Hz servo signal
-  tilt.attach(PIN_TILT_SERVO, 500, 2400);
-#else
-  tilt.attach(PIN_TILT_SERVO);
-#endif
+  attachTilt();
   setTilt(0);
+  delay(600);                            // let the servo reach level, then release until the first command
+  releaseMotors();
   Serial.println(F("# turret_nano ready - send HOME"));
 }
 
@@ -220,7 +256,7 @@ void loop() {
   // 3. when both motors have arrived, say so once
   if (moving && pan.distanceToGo() == 0 && (long)(millis() - servoDoneAt) >= 0) {
     moving = false;
-    if (RELEASE_WHEN_IDLE) pan.disableOutputs();
+    releaseIdle();
     Serial.println(F("DONE"));
   }
 }

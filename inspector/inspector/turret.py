@@ -80,7 +80,15 @@ class Turret:
         return pan, tilt
 
     def straight_ahead(self):
-        return self.move(0.0, 0.0)
+        """Back to straight ahead + level, then switch the motors off until the next checkpoint
+        (saves battery while driving; the board still remembers its position)."""
+        result = self.move(0.0, 0.0)
+        self.release()
+        return result
+
+    def release(self):
+        self._send("RELEASE")
+        self._wait_for("DONE", S.MOVE_TIMEOUT_S)
 
     def close(self):
         try:
