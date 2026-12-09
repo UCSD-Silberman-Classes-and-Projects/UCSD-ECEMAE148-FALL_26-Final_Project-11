@@ -7,6 +7,8 @@
 
 Any problem (no reply, ERR, unplugged) raises TurretError, so the caller can give up cleanly.
 """
+import glob
+import os
 import time
 
 from . import settings as S
@@ -25,16 +27,24 @@ class Turret:
         self.log = log
         self.pan = 0.0
         self.tilt = 0.0
+        real_port = serial_factory is None          # (tests pass a fake serial and no real port)
         if serial_factory is None:
             try:
                 import serial                              # pyserial
             except ImportError:
                 raise TurretError("pyserial is not installed (pip install pyserial)")
             serial_factory = serial.Serial
+        port = port or S.SERIAL_PORT
+        if real_port and not os.path.exists(port):
+            # e.g. the board came back as /dev/ttyACM1 after being replugged
+            others = sorted(glob.glob("/dev/ttyACM*"))
+            if others:
+                self.log("%s not found, using %s" % (port, others[0]))
+                port = others[0]
         try:
-            self.ser = serial_factory(port or S.SERIAL_PORT, baud or S.SERIAL_BAUD, timeout=0.1)
+            self.ser = serial_factory(port, baud or S.SERIAL_BAUD, timeout=0.1)
         except Exception as e:
-            raise TurretError("could not open %s: %s" % (port or S.SERIAL_PORT, e))
+            raise TurretError("could not open %s: %s" % (port, e))
         time.sleep(2.0)            # opening the port resets most Nanos; give it time to boot
         self.ser.reset_input_buffer()
 
