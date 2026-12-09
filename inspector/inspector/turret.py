@@ -45,8 +45,25 @@ class Turret:
             self.ser = serial_factory(port, baud or S.SERIAL_BAUD, timeout=0.1)
         except Exception as e:
             raise TurretError("could not open %s: %s" % (port, e))
-        time.sleep(2.0)            # opening the port resets most Nanos; give it time to boot
+        time.sleep(2.0)            # opening the port resets the board; give it time to boot
+        self._sync()
+
+    def _sync(self):
+        """Clear out start-up noise (boot messages, anything echoed back while the port opened):
+        send STATUS and discard everything until the POS reply."""
         self.ser.reset_input_buffer()
+        for attempt in range(3):
+            self._send("STATUS")
+            deadline = time.time() + 2.0
+            while time.time() < deadline:
+                try:
+                    line = self.ser.readline().decode(errors="ignore").strip()
+                except Exception as e:
+                    raise TurretError("serial read failed: %s" % e)
+                if line.startswith("POS"):
+                    self.ser.reset_input_buffer()
+                    return
+        raise TurretError("turret board not answering STATUS (wrong port, or firmware not loaded?)")
 
     # ------------------------------------------------------------------ basic I/O
     def _send(self, text):

@@ -185,6 +185,7 @@ void doHome() {
 void handle(String cmd) {
   cmd.trim();
   if (cmd.length() == 0) return;
+  if (cmd.startsWith("#")) return;       // our own info lines echoed back by the host's serial port: ignore
   cmd.toUpperCase();
 
   if (cmd == "HOME") { moving = false; doHome(); return; }
