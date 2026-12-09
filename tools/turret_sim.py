@@ -46,6 +46,9 @@ class FakeNano:
             self.homed, self.pan, self.tilt = True, 0.0, 0.0
             self.out.append("READY")
             return
+        if cmd == "STATUS":
+            self.out.append("POS %.1f %.1f %d" % (self.pan, self.tilt, 1 if self.homed else 0))
+            return
         if cmd == "RELEASE":                               # motors off, position kept
             self.released = True
             self.out.append("DONE")
