@@ -54,6 +54,8 @@ class InspectorNode(Node):
         try:
             self.turret = Turret(log=self.log)
             self.turret.home()
+            self.turret.release()               # motors off while driving (an energised stepper also disturbs the GPS)
+            self.log('Turret: released until the first checkpoint')
         except TurretError as e:
             self.turret = None
             self.get_logger().error('Turret not available: %s' % e)
