@@ -6,7 +6,8 @@ The ROS node (inspector_node.py) just calls Scanner.scan() when the car arrives.
 The steps, in order:
   1. AIM     go to the GPS aim point (or this checkpoint's default), settle 1 s, look
   2. SEARCH  near search around the aim point, then the full sweep (repeated until time is up).
-             A box only counts if it has a LIT LED - lights/windows that look like a board are skipped.
+             A box only counts if it has a LIT LED and sits below the horizon (boards are on the
+             ground) - street lights / windows that look like a board are skipped.
   3. CENTRE  board seen: nudge toward it until it's centred and clear of the edges
              (max 3 nudges, then read anyway and flag partial_view)
   4. READ    several frames -> colour of the lit LED -> majority vote
@@ -41,8 +42,9 @@ class Scanner:
         best_reject = None                       # (conf, frame, box, pan, tilt, colour) of the best box with no lit LED
         n_reject = 0
         try:
+            n_pass = 0
             while True:                           # keep searching (sweep again) until a lit board or time is up
-                for pan, tilt in self._search_positions(aim):
+                for pan, tilt in self._search_positions(aim, first=(n_pass == 0), reverse=(n_pass % 2 == 1)):
                     if self._out_of_time():
                         return self._give_up(cp, n_reject, best_reject)
                     frame, box = self._look(pan, tilt)
@@ -69,21 +71,11 @@ class Scanner:
                         continue
                     photo = self._save(cp, frame, box)
                     return self._result(cp, found=True, colour=colour, partial=partial, photo=photo)
-                self.log("CP%d: full sweep done, no lit board yet - sweeping again" % cp)
+                n_pass += 1
+                self.log("CP%d: full sweep done, no lit board yet - sweeping back the other way" % cp)
         except TurretError as e:
             self.log("CP%d: turret problem: %s" % (cp, e))
             return self._result(cp, found=False, reason="turret error: %s" % e)
-
-    def _first_lit(self, frame, best):
-        """(box, colour) of the strongest box in the frame that shows a lit LED; else (best, its colour)."""
-        boxes = getattr(self.vision, "detect_all", lambda f: [best])(frame) or [best]
-        for b in boxes:
-            if b.conf < S.DETECT_CONF:
-                break
-            c = self.vision.read_colour(frame, b)
-            if c in LIT:
-                return b, c
-        return best, self.vision.read_colour(frame, best)
 
     def _closest(self, frame, ref):
         """The box in this frame nearest to `ref` (same board in the next frame), or None."""
@@ -106,20 +98,23 @@ class Scanner:
         return self._result(cp, found=False, reason=reason, photo=photo)
 
     # ================================================================== where to look, in order
-    def _search_positions(self, aim):
-        """Aim point first, then the near search around it, then the full sweep (closest pans first)."""
+    def _search_positions(self, aim, first=True, reverse=False):
+        """First pass: aim point, then the near search around it. Then one smooth sweep end to end
+        (no jumping back and forth), starting from the end on the aim's side."""
         a_pan, a_tilt = aim
-        yield (a_pan, a_tilt)
-        for dp, dt in S.NEAR_SEARCH:
-            yield (a_pan + dp, a_tilt + dt)
+        if first:
+            yield (a_pan, a_tilt)
+            for dp, dt in S.NEAR_SEARCH:
+                yield (a_pan + dp, a_tilt + dt)
         pans = []
         p = S.PAN_MIN_DEG
         while p <= S.PAN_MAX_DEG + 1e-6:
             pans.append(p)
             p += S.SWEEP_PAN_STEP
-        pans.sort(key=lambda x: abs(x - a_pan))          # start the sweep near the aim point
-        for tilt in S.SWEEP_TILTS:
-            for pan in pans:
+        if (a_pan > 0) != reverse:                       # aim on the left -> start from the left end
+            pans.reverse()
+        for i, tilt in enumerate(S.SWEEP_TILTS):
+            for pan in (pans if i % 2 == 0 else pans[::-1]):    # snake if several tilts
                 yield (pan, tilt)
 
     def _out_of_time(self):
@@ -130,12 +125,31 @@ class Scanner:
         self.turret.move(pan, tilt)
         self.sleep(S.SETTLE_S)                           # let the camera stop shaking
         frame = self.vision.grab()
-        box = self.vision.detect(frame)
-        if box is not None and box.conf < S.DETECT_CONF:
-            box = None
-        if box is not None:
-            box, _ = self._first_lit(frame, box)        # prefer the box with a lit LED
-        return frame, box
+        boxes = self._boxes(frame)
+        low = [b for b in boxes if self._elevation(b) <= S.MAX_BOARD_ELEV_DEG]
+        if len(low) < len(boxes):
+            self.log("  ignored %d box(es) above the horizon (lights/buildings) at pan %.0f, tilt %.0f"
+                     % (len(boxes) - len(low), self.turret.pan, self.turret.tilt))
+        if not low:
+            return frame, None
+        for b in low:                                    # prefer the box with a lit LED
+            if self.vision.read_colour(frame, b) in LIT:
+                return frame, b
+        return frame, low[0]
+
+    def _boxes(self, frame):
+        """All boxes >= DETECT_CONF in this frame, strongest first."""
+        if hasattr(self.vision, "detect_all"):
+            boxes = self.vision.detect_all(frame)
+        else:
+            b = self.vision.detect(frame)
+            boxes = [b] if b is not None else []
+        return [b for b in boxes if b.conf >= S.DETECT_CONF]
+
+    def _elevation(self, box):
+        """Degrees above horizontal of the box centre (turret tilt + where it sits in the picture)."""
+        h = self.vision.image_size[1]
+        return self.turret.tilt + (h / 2 - box.cy) * S.CAMERA_VFOV_DEG / h
 
     # ================================================================== centring
     def _touches_edge(self, box):
