@@ -155,6 +155,15 @@ class Vision:
         return Box(max(0.0, d.xmin) * w, max(0.0, d.ymin) * h,
                    min(1.0, d.xmax) * w, min(1.0, d.ymax) * h, float(d.confidence))
 
+    def detect_all(self, frame):
+        """Every board box the model found in this frame (pixels), highest confidence first."""
+        if frame is not self._last_frame or not self._last_dets:
+            return []
+        w, h = self.image_size
+        return [Box(max(0.0, d.xmin) * w, max(0.0, d.ymin) * h,
+                    min(1.0, d.xmax) * w, min(1.0, d.ymax) * h, float(d.confidence))
+                for d in sorted(self._last_dets, key=lambda o: -o.confidence)]
+
     # ------------------------------------------------------------------ colour
     def _crop(self, frame, box):
         fh, fw = frame.shape[:2]
