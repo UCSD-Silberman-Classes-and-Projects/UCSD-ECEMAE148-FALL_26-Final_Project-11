@@ -48,6 +48,7 @@ SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = 587
 EMAIL_ON_EACH_FAULT = True  # instant email when a checkpoint has a fault
 EMAIL_LAP_REPORT = True     # LLM-written report after each lap
+EMAIL_ON_OBSTACLE = True    # email when the lidar stops the car (path blocked) and when it clears
 
 # ---------------------------------------------------------------- LLM (Ollama)
 # Ollama runs on a teammate's laptop on the same hotspot. Use its IP address.
