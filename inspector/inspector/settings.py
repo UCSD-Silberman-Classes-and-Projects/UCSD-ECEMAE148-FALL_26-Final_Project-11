@@ -30,6 +30,12 @@ CAMERA_VFOV_DEG = 42.0              # square preview -> same as horizontal. Used
 DEFAULT_AIM = {1: (0.0, 0.0), 2: (0.0, 0.0), 3: (0.0, 0.0), 4: (0.0, 0.0)}   # TBD
 
 # Near search: offsets (pan, tilt) tried around the aim point, in this order.
+# Search order at a checkpoint:
+#   False (default): full loop first - from straight ahead, step out to one end (the GPS-aim side
+#          first if there is one), then across to the other end; then sweep back and forth.
+#   True:  look at the GPS aim point + the near search around it first, then the full sweep.
+SEARCH_AIM_FIRST = False
+
 # GPS stops vary ~0.5-1 m lap to lap -> at 2 m that's up to ~+-25-30 deg of pan, so go to +-45.
 # No upward tilts: boards sit on the ground, below the camera.
 NEAR_SEARCH = [(15, 0), (-15, 0), (30, 0), (-30, 0), (45, 0), (-45, 0), (0, -10)]

@@ -99,19 +99,35 @@ class Scanner:
 
     # ================================================================== where to look, in order
     def _search_positions(self, aim, first=True, reverse=False):
-        """First pass: aim point, then the near search around it. Then one smooth sweep end to end
-        (no jumping back and forth), starting from the end on the aim's side."""
+        """First pass: a full loop starting from straight ahead - step out to one end (the aim's side
+        first), then across to the other end. Later passes: one smooth sweep end to end, alternating
+        direction. With SEARCH_AIM_FIRST the first pass starts with the aim point + near search."""
         a_pan, a_tilt = aim
-        if first:
+        step = S.SWEEP_PAN_STEP
+        if first and S.SEARCH_AIM_FIRST:
             yield (a_pan, a_tilt)
             for dp, dt in S.NEAR_SEARCH:
                 yield (a_pan + dp, a_tilt + dt)
+        if first and not S.SEARCH_AIM_FIRST:
+            side = -1 if a_pan < 0 else 1                # aim on the right -> right side first; no aim -> left
+            out = [0.0]
+            p = step
+            while p <= S.PAN_MAX_DEG + 1e-6:
+                out.append(side * p)
+                p += step
+            if out[-1] * side < S.PAN_MAX_DEG - 1e-6:
+                out.append(side * S.PAN_MAX_DEG)         # reach the end of the range
+            other = [-p for p in out[1:]]                # same steps on the other side
+            for tilt in S.SWEEP_TILTS:
+                for pan in out + other:
+                    yield (pan, tilt)
+            return
         pans = []
         p = S.PAN_MIN_DEG
         while p <= S.PAN_MAX_DEG + 1e-6:
             pans.append(p)
             p += S.SWEEP_PAN_STEP
-        if (a_pan > 0) != reverse:                       # aim on the left -> start from the left end
+        if self.turret.pan > 0:                          # start from the end the turret is nearest
             pans.reverse()
         for i, tilt in enumerate(S.SWEEP_TILTS):
             for pan in (pans if i % 2 == 0 else pans[::-1]):    # snake if several tilts
