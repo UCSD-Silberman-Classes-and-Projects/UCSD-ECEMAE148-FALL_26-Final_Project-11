@@ -19,9 +19,11 @@ CAMERA_HEIGHT_M = 0.229     # camera centreline above the ground (9 in)
 #                  (leave None to use the checkpoint's spot on the recorded path instead; less exact)
 #   forward, left: tape measure from the GPS ANTENNA to the board's LEDs
 #   led_height   : LEDs above the ground (2 in now; change if the boards get raised)
+# Dec 9 night: boards placed ~2 m to the car's RIGHT at each stop (left = -2.0), level with the antenna.
+# Without these the turret starts straight ahead and locks onto street lights / windows first.
 BOARDS = {
-    1: {"car_x": None, "car_y": None, "forward": None, "left": None, "led_height": 0.051},
-    2: {"car_x": None, "car_y": None, "forward": None, "left": None, "led_height": 0.051},
-    3: {"car_x": None, "car_y": None, "forward": None, "left": None, "led_height": 0.051},
-    4: {"car_x": None, "car_y": None, "forward": None, "left": None, "led_height": 0.051},
+    1: {"car_x": None, "car_y": None, "forward": 0.0, "left": -2.0, "led_height": 0.051},
+    2: {"car_x": None, "car_y": None, "forward": 0.0, "left": -2.0, "led_height": 0.051},
+    3: {"car_x": None, "car_y": None, "forward": 0.0, "left": -2.0, "led_height": 0.051},
+    4: {"car_x": None, "car_y": None, "forward": 0.0, "left": -2.0, "led_height": 0.051},
 }
