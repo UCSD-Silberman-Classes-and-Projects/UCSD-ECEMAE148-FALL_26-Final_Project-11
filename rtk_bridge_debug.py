@@ -4,7 +4,16 @@ import socket, base64, serial, time, os, pty, tty
 # Polaris corrections are actually arriving and what position we send it.
 USER, PW = "pigavQHt", "yGedy9Pt"
 LINK = os.path.expanduser("~/gps_rtk")
-ser = serial.Serial("/dev/ttyUSB0", 115200, timeout=0.05)
+import glob
+# Find the GPS by its USB name (CH340 chip, "1a86"), not by ttyUSB number:
+# the number depends on plug-in order and another USB-serial device (CP2102) is also on the car.
+# Override with:  export GPS_PORT=/dev/ttyUSBx
+GPS_PORT = (os.environ.get("GPS_PORT")
+            or next(iter(sorted(glob.glob("/dev/serial/by-id/usb-1a86_*"))), None)
+            or "/dev/ttyUSB0")
+print("GPS receiver port:", GPS_PORT, "" if "1a86" in GPS_PORT or os.environ.get("GPS_PORT")
+      else "  <-- WARNING: GPS (CH340) not found by name, guessing ttyUSB0")
+ser = serial.Serial(GPS_PORT, 115200, timeout=0.05)
 master, slave = pty.openpty(); tty.setraw(slave); os.set_blocking(master, False)
 if os.path.lexists(LINK): os.remove(LINK)
 os.symlink(os.ttyname(slave), LINK)
