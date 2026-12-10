@@ -23,18 +23,25 @@ TIME_BUDGET_S = 90.0                # give up on a checkpoint after this; car's 
 
 # ---------------------------------------------------------------- camera (OAK-D Lite colour camera)
 CAMERA_HFOV_DEG = 42.0              # field of view of the 640x640 PREVIEW (centre square crop of 1080p), not the full sensor (69)
-CAMERA_VFOV_DEG = 42.0              # square preview -> same as horizontal. Only used for centring nudges.
+CAMERA_VFOV_DEG = 42.0              # square preview -> same as horizontal. Used for centring + the horizon filter.
 
 # ---------------------------------------------------------------- where to look first
 # Used only when the ARRIVED message has no GPS aiming (pan/tilt). (pan, tilt) per checkpoint.
 DEFAULT_AIM = {1: (0.0, 0.0), 2: (0.0, 0.0), 3: (0.0, 0.0), 4: (0.0, 0.0)}   # TBD
 
 # Near search: offsets (pan, tilt) tried around the aim point, in this order.
-NEAR_SEARCH = [(15, 0), (-15, 0), (30, 0), (-30, 0), (0, 12), (15, 12), (-15, 12), (0, -12)]
+# GPS stops vary ~0.5-1 m lap to lap -> at 2 m that's up to ~+-25-30 deg of pan, so go to +-45.
+# No upward tilts: boards sit on the ground, below the camera.
+NEAR_SEARCH = [(15, 0), (-15, 0), (30, 0), (-30, 0), (45, 0), (-45, 0), (0, -10)]
 
-# Full sweep: every SWEEP_PAN_STEP degrees across the whole pan range, at each of these tilts.
-SWEEP_PAN_STEP = 30.0
-SWEEP_TILTS = [0.0, 20.0, -10.0]     # TBD: depends on board heights
+# Full sweep: one smooth pass end to end every SWEEP_PAN_STEP degrees, then back the other way
+# (snake), repeated until the time budget. Camera sees 42 deg, so 35 deg steps still overlap.
+SWEEP_PAN_STEP = 35.0
+SWEEP_TILTS = [-5.0]                 # slightly down: at -5 the camera sees +16..-26 deg = boards from ~0.5 m out
+
+# Boards sit on the ground, BELOW the camera (camera 0.23 m up, LEDs 0.05 m). Any box whose centre is
+# more than this many degrees ABOVE horizontal is a street light / window / building -> ignored.
+MAX_BOARD_ELEV_DEG = 1.0                # board at 2 m sits ~-5 deg, at 4 m ~-2 deg; a car light 20 m off ~+2 deg
 
 # ---------------------------------------------------------------- detection + centring
 DETECT_CONF = 0.60                  # YOLO confidence to count as "board seen". Indoors: real board 0.53-0.70, background lights 0.50-0.56. Recheck outdoors.
