@@ -724,3 +724,4 @@ GPS_SERIAL = "/home/pi/gps_rtk"
 STEER_HOLD_S = 0.5
 CHECKPOINTS_S = [11.0, 28.4, 54.7, 72.9]
 CHECKPOINT_WAIT_S = 120
+LAPS = 1                    # car stops for good at the end of this lap (None = keep looping)

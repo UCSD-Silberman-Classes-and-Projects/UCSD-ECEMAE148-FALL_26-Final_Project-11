@@ -395,7 +395,7 @@ def drive(cfg, use_joystick=False, camera_type='single'):
     # based on the choice of user or autopilot drive mode
     #
     from checkpoint_stop import CheckpointStop
-    V.add(CheckpointStop(cfg.PATH_FILENAME, cfg.CHECKPOINTS_S, getattr(cfg, 'CHECKPOINT_WAIT_S', 5.0)), inputs=['pos/x', 'pos/y', 'pilot/throttle'], outputs=['pilot/throttle', 'cp/s', 'cp/state'], run_condition='run_pilot')
+    V.add(CheckpointStop(cfg.PATH_FILENAME, cfg.CHECKPOINTS_S, getattr(cfg, 'CHECKPOINT_WAIT_S', 5.0), laps=getattr(cfg, 'LAPS', None)), inputs=['pos/x', 'pos/y', 'pilot/throttle'], outputs=['pilot/throttle', 'cp/s', 'cp/state'], run_condition='run_pilot')
     from donkeycar.parts.transform import Lambda as _ClampLambda
     V.add(_ClampLambda(lambda s: s if s is None else max(-1.0, min(1.0, s))), inputs=['pilot/steering'], outputs=['pilot/steering'], run_condition='run_pilot')
     V.add(DriveMode(cfg.AI_THROTTLE_MULT),
