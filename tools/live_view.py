@@ -1,7 +1,7 @@
 """Live camera view in your laptop's browser, with the YOLO boxes drawn on.
 Run inside the container (stop the mission first - only one program can use the camera):
 
-  python3 live_view.py                       night defaults (exposure 10000 us, ISO 400)
+  python3 live_view.py                       defaults = outdoor night (33000 us, ISO 1600)
   python3 live_view.py exp=1000 iso=100      try a daylight exposure
   python3 live_view.py conf=0.2              also show weak detections (default 0.3)
   python3 live_view.py usb2                  force USB 2 (USB 3 can drown out the GPS)
@@ -113,7 +113,7 @@ def main():
     print("open  http://ucsdrobocar-148-11.local:%d  on the laptop   (Ctrl-C to stop)" % PORT)
 
     reader = V.Vision(start_camera=False)
-    usb2 = "usb2" in sys.argv[1:]
+    usb2 = "usb2" in sys.argv[1:] or (V.USB2 and "usb3" not in sys.argv[1:])
     print("camera USB:", "forced USB 2" if usb2 else "auto (USB 3)")
     with dai.Device(build_pipeline(), usb2Mode=True) if usb2 else dai.Device(build_pipeline()) as dev:
         qf = dev.getOutputQueue("frame", maxSize=1, blocking=False)

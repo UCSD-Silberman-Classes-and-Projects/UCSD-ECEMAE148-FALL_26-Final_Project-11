@@ -84,9 +84,9 @@ if [ "$MODE" = "turret" ]; then
     TURRET_PORT=$( [ -n "$XIAO" ] && readlink -f "$XIAO" )
     if [ -z "$TURRET_PORT" ]; then echo "WARNING: XIAO (turret) not found in /dev/serial/by-id - is it plugged in?"
     else echo "Turret XIAO is $TURRET_PORT"; fi
-    echo "Camera exposure ${VISION_EXPOSURE_US:-10000} us, ISO ${VISION_ISO:-400}  (daylight: export VISION_EXPOSURE_US=... VISION_ISO=100 first)"
-    echo "Camera USB: $([ "${VISION_USB2:-0}" = 1 ] && echo 'USB 2 (less GPS interference)' || echo 'USB 3  (export VISION_USB2=1 if GPS satellites drop)')"
-    win 3 vision "docker exec -it -e TURRET_PORT=$TURRET_PORT -e VISION_EXPOSURE_US=${VISION_EXPOSURE_US:-10000} -e VISION_ISO=${VISION_ISO:-400} -e VISION_USB2=${VISION_USB2:-0} $CONTAINER bash -c '$ROS && ros2 run inspector inspector_node'"
+    echo "Camera exposure ${VISION_EXPOSURE_US:-33000} us, ISO ${VISION_ISO:-1600}  (outdoor night default. Daylight: export VISION_EXPOSURE_US=4000 VISION_ISO=100. Indoors: 10000 / 400)"
+    echo "Camera USB: $([ "${VISION_USB2:-1}" = 1 ] && echo 'USB 2 (less GPS interference)' || echo 'USB 3  (GPS may lose satellites)')"
+    win 3 vision "docker exec -it -e TURRET_PORT=$TURRET_PORT -e VISION_EXPOSURE_US=${VISION_EXPOSURE_US:-33000} -e VISION_ISO=${VISION_ISO:-1600} -e VISION_USB2=${VISION_USB2:-1} $CONTAINER bash -c '$ROS && ros2 run inspector inspector_node'"
 else
     win 3 vision "$(in_ros 'ros2 run checkpoint_bridge fake_vision')"
 fi
