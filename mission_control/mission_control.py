@@ -128,6 +128,8 @@ def handle_udp(line):
         if kind == "POS" and len(parts) >= 6:
             x, y, s = float(parts[1]), float(parts[2]), float(parts[3])
             lap, st = int(parts[4]), parts[5]
+            if STATE.get("blocked"):
+                st = "BLOCKED"
             with LOCK:
                 STATE["car"] = {"x": x, "y": y, "s": s, "lap": lap, "state": st, "t": now()}
                 tr = STATE["trail"]
@@ -148,6 +150,27 @@ def handle_udp(line):
                     if v["status"] in ("pending", "scanning"):
                         v["status"] = "missed"
             maybe_finish_lap(prev)
+        elif kind == "OBSTACLE" and len(parts) >= 2:
+            fl = lambda v: None if v == "nan" else float(v)
+            if parts[1] == "BLOCKED":
+                near, s = fl(parts[2]), fl(parts[5])
+                STATE["blocked"] = True
+                where = "%.1f m along the track" % s if s is not None else "position unknown"
+                text = ("Path blocked - object %.1f m ahead at %s. The car has stopped and will drive on "
+                        "by itself once the path is clear." % (near or 0.0, where))
+                event(text, "warn")
+                if config.EMAIL_ON_OBSTACLE:
+                    body = text + "\n\nTime: %s\nLap: %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), STATE.get("lap"))
+                    background(lambda: event("Obstacle email: %s" % notifier.send_email(
+                        "[WARNING] Path blocked - car stopped", body)))
+            elif parts[1] == "CLEARED":
+                secs = fl(parts[2]) or 0.0
+                STATE["blocked"] = False
+                text = "Path clear after %.0f s - car driving on" % secs
+                event(text)
+                if config.EMAIL_ON_OBSTACLE:
+                    background(lambda: event("Obstacle email: %s" % notifier.send_email(
+                        "[INFO] Path clear - car driving again", text + "\n\nTime: %s" % time.strftime("%Y-%m-%d %H:%M:%S"))))
         elif kind == "FINISHED":
             event("Lap %d finished - car stopped at the end of the path" % int(parts[1]))
         elif kind == "ARRIVED":

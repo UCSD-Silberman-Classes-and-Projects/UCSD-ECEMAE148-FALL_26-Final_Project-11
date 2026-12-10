@@ -725,3 +725,18 @@ STEER_HOLD_S = 0.5
 CHECKPOINTS_S = [11.0, 28.4, 54.7, 72.9]
 CHECKPOINT_WAIT_S = 120
 LAPS = 1                    # car stops for good at the end of this lap (None = keep looping)
+
+# Lidar obstacle stop (LDROBOT D500 kit = LD19 lidar on a CP2102 USB adapter). Bench-test first:
+#   ~/env/bin/python ~/gpscar/tools/lidar_test.py
+OBSTACLE_STOP = False             # True = stop when something is in the path ahead, drive on when clear
+LIDAR_PORT = None                 # None = find the CP2102 adapter by name
+LIDAR_BAUD = 230400
+LIDAR_ANGLE_OFFSET_DEG = 0.0      # the lidar's own angle that points straight ahead (from lidar_test.py)
+LIDAR_CLOCKWISE = True            # LD19 angles go clockwise seen from above
+LIDAR_IGNORE_SECTORS = []         # car-frame (from_deg, to_deg) to skip, e.g. [(150, 180), (-180, -150)] for the back
+OBSTACLE_STOP_M = 1.2             # look this far ahead (m)
+OBSTACLE_HALF_WIDTH_M = 0.30      # corridor half-width (car ~0.2 m each side + margin)
+OBSTACLE_MIN_RANGE_M = 0.15       # ignore points closer than this (the car itself)
+OBSTACLE_MIN_POINTS = 3           # need this many points in the corridor (noise filter)
+OBSTACLE_CLEAR_S = 2.0            # corridor must stay clear this long before driving on
+OBSTACLE_EMAIL_AFTER_S = 3.0      # blocked longer than this -> mission control emails it
