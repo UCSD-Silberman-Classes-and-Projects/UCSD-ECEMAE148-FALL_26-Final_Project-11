@@ -148,6 +148,8 @@ def handle_udp(line):
                     if v["status"] in ("pending", "scanning"):
                         v["status"] = "missed"
             maybe_finish_lap(prev)
+        elif kind == "FINISHED":
+            event("Lap %d finished - car stopped at the end of the path" % int(parts[1]))
         elif kind == "ARRIVED":
             cp, lap = int(parts[1]), int(parts[2])
             with LOCK:

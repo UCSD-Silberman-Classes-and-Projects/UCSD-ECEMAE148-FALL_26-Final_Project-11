@@ -28,7 +28,8 @@ class CheckpointStop:
 
     def __init__(self, path_file, checkpoints_s, wait_s=5.0,
                  send_port=5600, listen_port=5601, window=8,
-                 log_file='checkpoint_log.csv', telemetry_port=5602, telemetry_hz=5.0):
+                 log_file='checkpoint_log.csv', telemetry_port=5602, telemetry_hz=5.0,
+                 laps=None, end_margin_m=0.5):
         self.pts = []
         with open(path_file) as f:
             for row in csv.reader(f):
@@ -51,6 +52,8 @@ class CheckpointStop:
         self.trigger = None           # (s, x, y) when the stop was triggered
         self.last_xy = (None, None)
         self.log_file = log_file
+        self.laps = laps              # stop for good after this many laps (None = keep looping)
+        self.end_margin_m = end_margin_m
 
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -66,6 +69,7 @@ class CheckpointStop:
         self.boards = self._board_positions()
         print('CheckpointStop: path %.1f m, %d points, checkpoints at %s m, wait %.1f s'
               % (self.s[-1], len(self.pts), self.cps, wait_s))
+        print('CheckpointStop: %s' % ('stops at the end of lap %d' % laps if laps else 'loops forever (LAPS not set)'))
         print('CheckpointStop: GPS aiming for checkpoints %s'
               % (sorted(self.boards) if self.boards else 'none (no board positions yet)'))
 
@@ -207,6 +211,8 @@ class CheckpointStop:
             return throttle, None, self.state
         self.last_xy = (x, y)
         s = self._progress(x, y)
+        if self.state == 'FINISHED':
+            self.wrapped = False                                 # never start another lap once finished
         if self.wrapped:
             self.wrapped = False
             self.lap += 1
@@ -219,7 +225,18 @@ class CheckpointStop:
             self.tel_t = t
             self._tel('POS %.3f %.3f %.2f %d %s' % (x, y, s, self.lap, self.state))
 
+        if self.state == 'FINISHED':                             # lap(s) done: hold still
+            return 0.0, s, self.state
+
         if self.state == 'DRIVING':
+            # Last lap, all checkpoints done, reached the end of the recorded path -> stop for good.
+            if (self.laps and self.lap >= self.laps and self.next_cp >= len(self.cps)
+                    and s >= self.s[-1] - self.end_margin_m):
+                self.state = 'FINISHED'
+                print('Lap %d finished at s=%.2f m (x=%.2f, y=%.2f): car stopped. '
+                      'Press Start until mode is "user" to drive by hand.' % (self.lap, s, x, y))
+                self._tel('FINISHED %d' % self.lap)
+                return 0.0, s, self.state
             if self.next_cp < len(self.cps) and s >= self.cps[self.next_cp]:
                 n = self.next_cp + 1
                 self.state = 'STOPPING'
