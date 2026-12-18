@@ -28,9 +28,13 @@ on a live dashboard and in an end-of-lap report written by a local LLM.
 | Ishani Srinivasan | Electrical & Computer Engineering |
 | Jacob Kim | Computer Science & Engineering |
 
-## What We Promised vs Delivered
+## What We Promised 
 
-<img width="2276" height="1090" alt="image" src="https://github.com/user-attachments/assets/3f7856c9-ab3f-49ef-b1d9-d5075c33c008" />
+- Rotating / tilting camera: 2 DOF: stepper pans 360°, servo tilts, scans at every checkpoint
+- Reliable GPS route following: track the route and stop on purpose at each checkpoint
+- LED detection using YOLO and OpenCV: Gemini for autolabeling, YOLO boxes the board, OpenCV reads the LEDs, alert
+on any anomaly
+- Nice to haves: LiDAR obstacle response, Full ROS 2 port, protective shell, broader detection, live dashboard and LLM lap report
 
 ## Results (final night run, Dec 9 2026)
 
