@@ -1,5 +1,5 @@
 import socket, base64, serial, time, os, pty, tty
-USER, PW = "pigavQHt", "yGedy9Pt"
+# USER, PW = "user", "password"
 LINK = os.path.expanduser("~/gps_rtk")
 import glob
 # Find the GPS by its USB name (CH340 chip, "1a86"), not by ttyUSB number:
