@@ -147,7 +147,7 @@ python3 inspector/inspector/vision.py                   # live camera test (OAK 
 
 ## Acknowledgements
 
-We used Claude to assist with our software and [class documentation](https://ucsd-silberman-classes-and-projects.github.io/Markdown-Instructions/index.html) that helped us set up our Donkeycar, ROS2, and GPS laps. The car software builds on the open-source [DonkeyCar](https://github.com/autorope/donkeycar) project. Our GPS-lap, checkpoint and obstacle-stop parts plug into it. 
+We used Claude to assist with our software. The [class documentation](https://ucsd-silberman-classes-and-projects.github.io/Markdown-Instructions/index.html) that helped us set up our DonkeyCar, ROS2, and GPS laps. The car software builds on the open-source [DonkeyCar](https://github.com/autorope/donkeycar) project. Our GPS-prediction, checkpoint and obstacle-stop parts plug into it. 
 
 Thank you to Professor Jack Silberman and our TAs Evan and Richard/Will for their guidance and support throughout the quarter.
 
