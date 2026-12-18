@@ -2,6 +2,8 @@
 
 UCSD Jacobs School of Engineering · MAE/ECE 148 · Fall 2026 · Team 11
 
+<img width="450" height="" alt="t-11 rover" src="https://github.com/user-attachments/assets/248c4057-7c17-43fb-aa49-d949667d2fe2" />
+
 An autonomous car that drives a recorded RTK GPS lap at night, stops at each checkpoint, finds an
 LED status board with a pan/tilt camera, reads which LED is lit, and reports faults by email,
 on a live dashboard and in an end-of-lap report written by a local LLM.
@@ -28,7 +30,7 @@ on a live dashboard and in an end-of-lap report written by a local LLM.
 
 ## What We Promised vs Delivered
 
-<img width="1806" height="996" alt="image" src="https://github.com/user-attachments/assets/bed4ebb1-3b43-4448-ad2b-10c61ff2e6e5" />
+<img width="2276" height="1090" alt="image" src="https://github.com/user-attachments/assets/3f7856c9-ab3f-49ef-b1d9-d5075c33c008" />
 
 ## Results (final night run, Dec 9 2026)
 
