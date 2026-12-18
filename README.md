@@ -8,7 +8,7 @@ An autonomous car that drives a recorded RTK GPS lap at night, stops at each che
 LED status board with a pan/tilt camera, reads which LED is lit, and reports faults by email,
 on a live dashboard and in an end-of-lap report written by a local LLM.
 
-### LED colour meanings
+### LED color meanings
 
 | LED | Meaning | Action in the report |
 |---|---|---|
