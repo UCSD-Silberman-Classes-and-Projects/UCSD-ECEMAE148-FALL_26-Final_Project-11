@@ -6,24 +6,6 @@ An autonomous car that drives a recorded RTK GPS lap at night, stops at each che
 LED status board with a pan/tilt camera, reads which LED is lit, and reports faults by email,
 on a live dashboard and in an end-of-lap report written by a local LLM.
 
-**Final run video:** https://youtu.be/gsIc72aBHq0
-
-| Team member | Department |
-|---|---|
-| Kelvin Kau | Mechanical & Aerospace Engineering |
-| Aarush Rai Shankar | Mechanical & Aerospace Engineering |
-| Ishani Srinivasan | Electrical & Computer Engineering |
-| Jacob Kim | Computer Science & Engineering |
-
-## Results (final night run, Dec 9 2026)
-
-- One full RTK lap with stops at all 4 checkpoints (within about 0.5-1 m of each saved point).
-- All 4 boards found and read correctly at night: red, yellow, green, blue.
-- A fault email with the camera photo for every fault, and an end-of-lap report written by Ollama (llama3.2:3b).
-- LiDAR obstacle stop: stopped for an object 0.8 m ahead, waited until clear (17 s), drove on and emailed both events.
-- Vision model (YOLOv8n, 1,071 training images, Gemini auto-labels): mAP50 0.995. On the test set it found
-  98.5% of boards with 0 false boxes and read 97.7% of LED colours correctly.
-
 ### LED colour meanings
 
 | LED | Meaning | Action in the report |
@@ -34,6 +16,30 @@ on a live dashboard and in an end-of-lap report written by a local LLM.
 | Yellow | Degraded, still working | Check soon, still working but degraded |
 | Blue | Under maintenance | No action, maintenance in progress |
 | Green | OK | No action needed |
+
+**Final run video:** https://youtu.be/gsIc72aBHq0
+
+| Team member | Department |
+|---|---|
+| Kelvin Kau | Mechanical & Aerospace Engineering |
+| Aarush Rai Shankar | Mechanical & Aerospace Engineering |
+| Ishani Srinivasan | Electrical & Computer Engineering |
+| Jacob Kim | Computer Science & Engineering |
+
+## What We Promised vs Delivered
+
+<img width="1806" height="996" alt="image" src="https://github.com/user-attachments/assets/bed4ebb1-3b43-4448-ad2b-10c61ff2e6e5" />
+
+## Results (final night run, Dec 9 2026)
+
+- One full RTK lap with stops at all 4 checkpoints (within about 0.5-1 m of each saved point).
+- All 4 boards found and read correctly at night: red, yellow, green, blue.
+- A fault email with the camera photo for every fault, and an end-of-lap report written by Ollama (llama3.2:3b).
+- LiDAR obstacle stop: stopped for an object 0.8 m ahead, waited until clear (17 s), drove on and emailed both events.
+- Vision model (YOLOv8n, 1,071 training images, Gemini auto-labels): mAP50 0.995. On the test set it found
+  98.5% of boards with 0 false boxes and read 97.7% of LED colours correctly.
+- Alerts and reports: email is sent to our test email for any faults or obstacle in the way of the rover. For every fault, a photo is also viewable of what our camera detected
+- Mission Control panel that shows all LED detection frames, GPS lap that the rover took on that run, logs, and a lap repport written by Ollama (llama3.2:3b)
 
 ## Reports
 
@@ -87,7 +93,7 @@ All presentations from the quarter are in [`docs/reports/`](docs/reports):
 | `checkpoint_stop.py`, `obstacle_stop.py`, `lidar_ld19.py` | Pi (DonkeyCar parts) | Stops at checkpoints, works out turret aim, sends `ARRIVED`, waits for `DONE` or the time limit. LiDAR obstacle stop |
 | `aim_settings.py` | Pi | Turret offset, camera height, board positions (fill in after the placement lap) |
 | `checkpoint_bridge/` | ROS container | ROS package: UDP ↔ ROS topics, forwards results to mission control. Also `fake_vision` for tests |
-| `inspector/` | ROS container | ROS package: turret control + scan logic + Ishani's `vision.py` / `led_reader.py` / YOLO model (`board.blob`) |
+| `inspector/` | ROS container | ROS package: turret control + scan logic + `vision.py` / `led_reader.py` / YOLO model (`board.blob`) |
 | `mission_control/` | Pi | Dashboard (port 5000), alert emails, history, LLM lap report |
 | `firmware/turret_nano/` | Seeed XIAO ESP32-S3 (first written for an Arduino Nano) | Stepper (pan) + servo (tilt) firmware |
 | `tools/` | laptop / Pi | Simulators and checks: `simulate_lap.py`, `mock_ollama.py`, `turret_sim.py`, `live_view.py`, `camera_test.py`, `lidar_test.py`, `rerun_report.py` |
@@ -132,3 +138,10 @@ cd mission_control && python3 test_email.py             # send one real test ema
 python3 tools/simulate_lap.py --path tools/sample_path.csv --laps 2   # with mission_control.py running
 python3 inspector/inspector/vision.py                   # live camera test (OAK plugged in)
 ```
+
+## Acknowledgements
+
+We used Claude to assist with our software and https://ucsd-silberman-classes-and-projects.github.io/Markdown-Instructions/index.html that helped us set up our Donkeycar, ROS2, and GPS laps. The car software builds on the open-source DonkeyCar project:[DonkeyCar](https://github.com/autorope/donkeycar). Our GPS-lap, checkpoint and obstacle-stop parts plug into it. 
+
+Thank you to Professor Jack Silberman and our TAs Evan and Richard/Will for their guidance and support throughout the quarter.
+
